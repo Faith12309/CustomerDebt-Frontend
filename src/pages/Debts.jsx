@@ -187,7 +187,7 @@ function Debts() {
         }
     }
 
-    const overdueCount = debts.filter((d) => d.status === "Overdue").length;
+    const overdueCount = debts.filter((d) => d.isOverdue && d.status !== "Paid").length;
     const paidCount = debts.filter((d) => d.status === "Paid").length;
     const outstandingTotal = debts.reduce(
         (sum, d) => sum + Number(d.remainingBalance || 0),

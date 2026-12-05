@@ -74,7 +74,11 @@ function Reports() {
     async function loadReports() {
         try {
             const data = await getDebts();
-            setReports(data);
+            setReports(
+                data.map((r) =>
+                    r.isOverdue && r.status !== "Paid" ? { ...r, status: "Overdue" } : r
+                )
+            );
         } catch (error) {
             console.error(error);
         }

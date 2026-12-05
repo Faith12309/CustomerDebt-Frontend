@@ -114,7 +114,7 @@ function DebtTable({
 
                                     <td className="px-6 py-4">
 
-                                        <StatusBadge status={debt.status} />
+                                        <StatusBadge status={debt.isOverdue && debt.status !== "Paid" ? "Overdue" : debt.status} />
 
                                     </td>
 
