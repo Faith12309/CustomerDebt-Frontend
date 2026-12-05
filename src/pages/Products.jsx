@@ -6,19 +6,25 @@ import {
     searchProducts
 } from "../services/productService";
 
+import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../utils/apiError";
 import ProductModal from "../components/ProductModal";
 import RestockModal from "../components/RestockModal";
 import EditProductModal from "../components/EditProductModal";
 import DeleteProductModal from "../components/DeleteProductModal";
 
 
-const LOW_STOCK_THRESHOLD = 20;
+// Same number as the Dashboard and the bell: 10 or fewer = low stock
+const LOW_STOCK_THRESHOLD = 10;
 
 const peso = (value) =>
     new Intl.NumberFormat("en-PH", {
         style: "currency",
         currency: "PHP",
     }).format(value);
+
+// Newest product first (a higher id means it was added later)
+const newestFirst = (list) => [...list].sort((a, b) => b.id - a.id);
 
 const Products = () => {
 
@@ -36,7 +42,7 @@ const Products = () => {
     const loadProducts = async () => {
         try {
             const data = await getProducts();
-            setProducts(data);
+            setProducts(newestFirst(data));
         } catch (error) {
             console.error(error);
         }
@@ -57,7 +63,7 @@ const Products = () => {
             }
 
             const data = await searchProducts(keyword);
-            setProducts(data);
+            setProducts(newestFirst(data));
 
         } catch (error) {
             console.error(error);
@@ -72,7 +78,7 @@ const Products = () => {
 
             await deleteProduct(selectedProduct.id);
 
-            alert("Product deleted successfully!");
+            toast.success("Product deleted.");
 
             setShowDeleteModal(false);
 
@@ -82,7 +88,9 @@ const Products = () => {
 
             console.error(error);
 
-            alert("Failed to delete product.");
+            toast.error(getApiErrorMessage(error, "Failed to delete product."));
+
+            setShowDeleteModal(false);
 
         }
     };
@@ -174,6 +182,11 @@ const Products = () => {
                                         >
                                             <td className="px-6 py-4 font-semibold text-slate-900">
                                                 {p.name}
+                                                {p.size && (
+                                                    <span className="ml-2 inline-block rounded-md bg-surface-muted px-2 py-0.5 align-middle text-xs font-semibold text-slate-600">
+                                                        {p.size}
+                                                    </span>
+                                                )}
                                             </td>
 
                                             <td className="px-6 py-4">
@@ -193,15 +206,15 @@ const Products = () => {
                                             <td className="px-6 py-4">
                                                 <span
                                                     className={`inline-flex items-center gap-2 text-sm font-semibold tabular-nums ${isLowStock
-                                                        ? "text-amber-700"
+                                                        ? p.stock <= 0 ? "text-red-700" : "text-amber-700"
                                                         : "text-slate-700"
                                                         }`}
                                                 >
                                                     {p.stock}
                                                     {isLowStock && (
-                                                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700">
-                                                            <span className="h-1.5 w-1.5 rounded-full bg-status-partial" />
-                                                            Low
+                                                        <span className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-semibold ${p.stock <= 0 ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"}`}>
+                                                            <span className={`h-1.5 w-1.5 rounded-full ${p.stock <= 0 ? "bg-status-overdue" : "bg-status-partial"}`} />
+                                                            {p.stock <= 0 ? "Out of stock" : "Low"}
                                                         </span>
                                                     )}
                                                 </span>
@@ -278,18 +291,21 @@ const Products = () => {
             <ProductModal
                 isOpen={showModal}
                 onClose={() => setShowModal(false)}
+                onSaved={loadProducts}
             />
 
             <EditProductModal
                 isOpen={showEditModal}
                 onClose={() => setShowEditModal(false)}
                 product={selectedProduct}
+                onSaved={loadProducts}
             />
 
             <RestockModal
                 isOpen={showRestockModal}
                 onClose={() => setShowRestockModal(false)}
                 product={selectedProduct}
+                onSaved={loadProducts}
             />
 
             <DeleteProductModal

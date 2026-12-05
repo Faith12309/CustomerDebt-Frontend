@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Wallet, PiggyBank, CheckCircle2, AlertTriangle, FileText, Download } from "lucide-react";
 import { getDebts } from "../services/debtService";
+import { toast } from "react-hot-toast";
 
 const peso = (value) =>
     Number(value ?? 0).toLocaleString("en-PH", {
@@ -57,7 +58,7 @@ function StatCard({ icon: Icon, label, value, tone = "brand" }) {
                 >
                     <Icon size={20} />
                 </span>
-                <p className="truncate text-[13px] font-medium text-slate-500">{label}</p>
+                <p className="text-[13px] font-medium leading-snug text-slate-500">{label}</p>
             </div>
             <p className="mt-4 truncate text-3xl font-bold tracking-tight text-slate-900 tabular-nums">
                 {value}
@@ -111,7 +112,7 @@ function Reports() {
     // Export to PDF
     function handleExport() {
         if (filteredReports.length === 0) {
-            alert("No data to export.");
+            toast.error("There is no data to export.");
             return;
         }
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
     LayoutDashboard,
@@ -11,25 +12,25 @@ import {
     Store,
     X
 } from "lucide-react";
+import LogoutModal from "./LogoutModal";
 
 function Sidebar({ isOpen, onClose }) {
     const navigate = useNavigate();
     const role = localStorage.getItem("role");
+    const [showLogout, setShowLogout] = useState(false);
 
     function handleLogout() {
-        const confirmLogout = window.confirm("Are you sure you want to logout?");
-        if (!confirmLogout) return;
-
         localStorage.removeItem("token");
         localStorage.removeItem("username");
         localStorage.removeItem("role");
+        localStorage.removeItem("mustChangePassword");
         navigate("/login");
     }
 
     const navStyle = ({ isActive }) =>
         `relative flex items-center gap-3 px-3 py-2.5 rounded-control text-sm transition-colors duration-200
         ${isActive
-            ? "bg-brand-600/20 text-white font-semibold"
+            ? "bg-gradient-to-r from-brand-600/35 to-brand-600/5 text-white font-semibold ring-1 ring-inset ring-white/5"
             : "text-slate-400 hover:bg-white/5 hover:text-white"
         }`;
 
@@ -85,7 +86,7 @@ function Sidebar({ isOpen, onClose }) {
             <aside
                 className={`
                     fixed lg:static inset-y-0 left-0 z-50
-                    w-64 h-full bg-ink-950 border-r border-white/5
+                    w-64 h-full bg-gradient-to-b from-ink-950 to-ink-900 border-r border-white/5 shadow-[4px_0_24px_rgba(7,20,43,0.15)]
                     flex flex-col shrink-0
                     transform transition-transform duration-300 ease-in-out
                     ${isOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}
@@ -94,7 +95,7 @@ function Sidebar({ isOpen, onClose }) {
                 {/* Logo + Close button (mobile) */}
                 <div className="px-5 py-5 border-b border-white/5 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-control bg-brand-600 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-control bg-gradient-to-br from-brand-500 to-brand-700 shadow-[0_6px_16px_rgba(15,98,214,0.45)] ring-1 ring-white/20 flex items-center justify-center shrink-0">
                             <Store size={20} className="text-white" />
                         </div>
                         <div className="min-w-0">
@@ -120,7 +121,7 @@ function Sidebar({ isOpen, onClose }) {
                 <nav className="flex-1 px-3 py-5 space-y-6 overflow-y-auto">
                     {NAV_SECTIONS.map((section) => (
                         <div key={section.label}>
-                            <p className="px-3 text-xs font-semibold text-slate-500 mb-2">
+                            <p className="px-3 text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                                 {section.label}
                             </p>
                             <div className="space-y-1">
@@ -153,7 +154,7 @@ function Sidebar({ isOpen, onClose }) {
                 {/* Logout */}
                 <div className="p-3 border-t border-white/5">
                     <button
-                        onClick={handleLogout}
+                        onClick={() => setShowLogout(true)}
                         className="flex items-center gap-3 w-full rounded-control px-3 py-2.5 text-sm text-slate-400 hover:bg-red-500/10 hover:text-red-300 transition-colors duration-200"
                     >
                         <LogOut size={18} />
@@ -161,6 +162,13 @@ function Sidebar({ isOpen, onClose }) {
                     </button>
                 </div>
             </aside>
+
+            {/* Outside the sidebar, so it covers the whole screen */}
+            <LogoutModal
+                isOpen={showLogout}
+                onClose={() => setShowLogout(false)}
+                onConfirm={handleLogout}
+            />
         </>
     );
 }

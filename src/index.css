@@ -19,5 +19,104 @@
     --color-status-overdue: #EF4444;
     --radius-card: 12px;
     --radius-control: 8px;
-    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 16px rgba(15, 23, 42, 0.04);
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px rgba(15, 23, 42, 0.05);
+    --shadow-pop: 0 24px 60px -12px rgba(7, 20, 43, 0.35), 0 8px 20px rgba(7, 20, 43, 0.12);
+}
+
+/* ---------- Global polish (same colors, finer details) ---------- */
+
+html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
+::selection {
+    background: #D3E6FF;
+    color: #07142B;
+}
+
+button:not(:disabled),
+[role="button"] {
+    cursor: pointer;
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+/* Clear keyboard focus on every button and link */
+button:focus-visible,
+a:focus-visible {
+    outline: 2px solid #1F78E8;
+    outline-offset: 2px;
+}
+
+/* Thin, quiet scrollbars */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: #CBD5E1 transparent;
+}
+
+/* Same table header look on every page */
+thead th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+/* Main buttons: soft depth instead of flat color */
+button.bg-brand-600,
+a.bg-brand-600 {
+    box-shadow: 0 1px 2px rgba(11, 77, 176, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+button.bg-brand-600:hover:not(:disabled),
+a.bg-brand-600:hover {
+    box-shadow: 0 4px 12px rgba(15, 98, 214, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+button.bg-brand-600:active:not(:disabled),
+a.bg-brand-600:active {
+    transform: translateY(1px);
+}
+
+/* Cards lift a little when you point at them */
+.lift {
+    transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.lift:hover {
+    transform: translateY(-2px);
+    border-color: #D3E6FF;
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.09);
+}
+
+/* Soft fade when a page opens */
+@keyframes page-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.page-enter {
+    animation: page-enter 0.28s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .page-enter {
+        animation: none;
+    }
+    .lift,
+    .lift:hover {
+        transition: none;
+        transform: none;
+    }
 }

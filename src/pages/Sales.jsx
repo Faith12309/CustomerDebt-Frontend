@@ -1,12 +1,14 @@
 ﻿import { useEffect, useState } from "react";
-import { Search, Eye, Receipt, Wallet, HandCoins, Banknote } from "lucide-react";
+import { Search, Eye, Receipt, Wallet, HandCoins, Banknote, Plus } from "lucide-react";
 
 import {
     getSales,
     getSaleById
 } from "../services/saleService";
 
+import { toast } from "react-hot-toast";
 import ViewSaleModal from "../components/ViewSaleModal";
+import SaleModal from "../components/SaleModal";
 
 const peso = (value) =>
     Number(value ?? 0).toLocaleString("en-PH", {
@@ -57,6 +59,8 @@ function Sales() {
 
     const [openView, setOpenView] = useState(false);
 
+    const [isSaleOpen, setIsSaleOpen] = useState(false);
+
     useEffect(() => {
         loadSales();
     }, []);
@@ -73,7 +77,7 @@ function Sales() {
         }
         catch {
 
-            alert("Failed to load sales.");
+            toast.error("Failed to load sales.");
 
         }
 
@@ -105,7 +109,7 @@ function Sales() {
         }
         catch {
 
-            alert("Failed to load sale details.");
+            toast.error("Failed to load sale details.");
 
         }
     }
@@ -121,15 +125,27 @@ function Sales() {
 
         <div className="space-y-6">
 
-            <div>
+            <div className="flex flex-wrap justify-between items-center gap-4">
 
-                <h1 className="text-[28px] leading-9 font-bold tracking-tight text-slate-900">
-                    Sales
-                </h1>
+                <div>
 
-                <p className="text-sm text-slate-500 mt-1">
-                    View all sales transactions.
-                </p>
+                    <h1 className="text-[28px] leading-9 font-bold tracking-tight text-slate-900">
+                        Sales
+                    </h1>
+
+                    <p className="text-sm text-slate-500 mt-1">
+                        Record a cash or credit sale and view all transactions.
+                    </p>
+
+                </div>
+
+                <button
+                    onClick={() => setIsSaleOpen(true)}
+                    className="bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-control text-sm font-semibold flex items-center gap-2 transition-colors"
+                >
+                    <Plus size={18} />
+                    New sale
+                </button>
 
             </div>
 
@@ -308,6 +324,12 @@ function Sales() {
                 </div>
 
             </div>
+
+            <SaleModal
+                isOpen={isSaleOpen}
+                onClose={() => setIsSaleOpen(false)}
+                onSuccess={loadSales}
+            />
 
             <ViewSaleModal
 

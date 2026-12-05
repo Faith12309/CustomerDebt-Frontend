@@ -8,9 +8,11 @@ import {
     CheckCircle2,
     Users,
     Package,
+    PackageX,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../api/api";
+import { sortAlerts } from "../utils/sortAlerts";
 
 function Header({ onMenuClick }) {
     const username = localStorage.getItem("username");
@@ -19,6 +21,7 @@ function Header({ onMenuClick }) {
 
     const [showNotifications, setShowNotifications] = useState(false);
     const [alerts, setAlerts] = useState([]);
+    const [lowStock, setLowStock] = useState([]);
     const [loading, setLoading] = useState(false);
 
     // Search states
@@ -74,20 +77,35 @@ function Header({ onMenuClick }) {
         setLoading(true);
         try {
             const response = await api.get("/Dashboard/due-alerts");
-            setAlerts(response.data || []);
+            setAlerts(sortAlerts(response.data));
         } catch (error) {
             console.error("Failed to load alerts:", error);
             setAlerts([]);
+        }
+
+        try {
+            const response = await api.get("/Dashboard/low-stock");
+            setLowStock(response.data || []);
+        } catch (error) {
+            console.error("Failed to load low stock:", error);
+            setLowStock([]);
         } finally {
             setLoading(false);
         }
     };
+
+    const totalNotifications = alerts.length + lowStock.length;
 
     const handleBellClick = () => {
         setShowNotifications(!showNotifications);
         if (!showNotifications) {
             loadAlerts();
         }
+    };
+
+    const handleStockClick = () => {
+        setShowNotifications(false);
+        navigate("/products");
     };
 
     const handleAlertClick = () => {
@@ -137,14 +155,14 @@ const handleSearchChange = (value) => {
     setSearchQuery(value);
 };
 
-    const handleSelectCustomer = (customer) => {
+    const handleSelectCustomer = () => {
         setShowSearch(false);
         setSearchQuery("");
         navigate("/customers");
         // optional: you can later pass state to highlight the customer
     };
 
-    const handleSelectProduct = (product) => {
+    const handleSelectProduct = () => {
         setShowSearch(false);
         setSearchQuery("");
         navigate("/products");
@@ -155,7 +173,7 @@ const handleSearchChange = (value) => {
         searchResults.products.length > 0;
 
     return (
-        <header className="bg-white border-b border-surface-line px-4 md:px-6 py-4 flex items-center justify-between gap-4">
+        <header className="relative z-30 bg-white border-b border-surface-line shadow-[0_1px_3px_rgba(15,23,42,0.05)] px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-0">
                 <button
                     onClick={onMenuClick}
@@ -273,7 +291,7 @@ const handleSearchChange = (value) => {
                                                         </div>
                                                         <div className="min-w-0">
                                                             <p className="text-sm font-medium text-slate-900 truncate">
-                                                                {p.name}
+                                                                {`${p.name} ${p.size || ""}`.trim()}
                                                             </p>
                                                             <p className="text-xs text-slate-500">
                                                                 {p.category} · ₱
@@ -302,9 +320,9 @@ const handleSearchChange = (value) => {
                         className="relative w-10 h-10 rounded-control flex items-center justify-center text-slate-500 hover:bg-surface-muted hover:text-slate-700 transition-colors"
                     >
                         <Bell size={18} />
-                        {alerts.length > 0 && (
+                        {totalNotifications > 0 && (
                             <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center">
-                                {alerts.length > 9 ? "9+" : alerts.length}
+                                {totalNotifications > 9 ? "9+" : totalNotifications}
                             </span>
                         )}
                     </button>
@@ -314,9 +332,9 @@ const handleSearchChange = (value) => {
                             <div className="flex items-center justify-between px-4 py-3 border-b border-surface-line bg-surface-muted/40">
                                 <h3 className="text-sm font-semibold text-slate-900">
                                     Notifications
-                                    {alerts.length > 0 && (
+                                    {totalNotifications > 0 && (
                                         <span className="ml-2 text-xs font-medium text-slate-500">
-                                            ({alerts.length})
+                                            ({totalNotifications})
                                         </span>
                                     )}
                                 </h3>
@@ -333,7 +351,7 @@ const handleSearchChange = (value) => {
                                     <div className="px-4 py-10 text-center text-sm text-slate-500">
                                         Loading alerts...
                                     </div>
-                                ) : alerts.length === 0 ? (
+                                ) : totalNotifications === 0 ? (
                                     <div className="px-4 py-10 flex flex-col items-center text-center">
                                         <div className="w-10 h-10 rounded-full bg-emerald-50 flex items-center justify-center mb-3">
                                             <CheckCircle2
@@ -345,11 +363,12 @@ const handleSearchChange = (value) => {
                                             All clear
                                         </p>
                                         <p className="text-xs text-slate-500 mt-1">
-                                            No overdue or upcoming due debts
+                                            No due debts and no low stock
                                         </p>
                                     </div>
                                 ) : (
-                                    alerts.map((alert, index) => (
+                                    <>
+                                    {alerts.map((alert, index) => (
                                         <button
                                             key={alert.id || index}
                                             onClick={handleAlertClick}
@@ -380,18 +399,56 @@ const handleSearchChange = (value) => {
                                                 </div>
                                             </div>
                                         </button>
-                                    ))
+                                    ))}
+
+                                    {lowStock.map((item) => (
+                                        <button
+                                            key={`stock-${item.id}`}
+                                            onClick={handleStockClick}
+                                            className="w-full text-left px-4 py-3 border-b border-surface-line last:border-0 hover:bg-surface-muted/60 transition-colors"
+                                        >
+                                            <div className="flex items-start gap-3">
+                                                <div className={`mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${item.stock <= 0 ? "bg-red-50" : "bg-amber-50"}`}>
+                                                    <PackageX
+                                                        size={14}
+                                                        className={item.stock <= 0 ? "text-red-600" : "text-amber-600"}
+                                                    />
+                                                </div>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="text-sm font-medium text-slate-900 truncate">
+                                                        {item.name}
+                                                    </p>
+                                                    <p className="text-xs text-slate-500 mt-0.5">
+                                                        {item.stock <= 0
+                                                            ? "Out of stock"
+                                                            : `Low stock: ${item.stock} ${item.unit || ""} left`}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                        </button>
+                                    ))}
+                                    </>
                                 )}
                             </div>
 
-                            {alerts.length > 0 && (
-                                <div className="border-t border-surface-line">
-                                    <button
-                                        onClick={handleAlertClick}
-                                        className="w-full px-4 py-2.5 text-sm font-medium text-brand-600 hover:bg-brand-50 transition-colors"
-                                    >
-                                        View all debts
-                                    </button>
+                            {totalNotifications > 0 && (
+                                <div className="flex border-t border-surface-line">
+                                    {alerts.length > 0 && (
+                                        <button
+                                            onClick={handleAlertClick}
+                                            className="flex-1 px-4 py-2.5 text-sm font-medium text-brand-600 hover:bg-brand-50 transition-colors"
+                                        >
+                                            View debts
+                                        </button>
+                                    )}
+                                    {lowStock.length > 0 && (
+                                        <button
+                                            onClick={handleStockClick}
+                                            className="flex-1 px-4 py-2.5 text-sm font-medium text-brand-600 hover:bg-brand-50 transition-colors"
+                                        >
+                                            View products
+                                        </button>
+                                    )}
                                 </div>
                             )}
                         </div>
@@ -408,7 +465,7 @@ const handleSearchChange = (value) => {
                         </p>
                         <p className="text-xs text-slate-500 mt-1">{role}</p>
                     </div>
-                    <div className="w-10 h-10 rounded-full bg-brand-100 text-brand-700 flex items-center justify-center text-xs font-bold shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand-100 to-brand-50 text-brand-700 ring-2 ring-white shadow-[0_0_0_1px_#D3E6FF] flex items-center justify-center text-xs font-bold shrink-0">
                         {initials}
                     </div>
                 </div>

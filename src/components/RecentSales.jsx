@@ -34,7 +34,7 @@ const getAvatarStyle = (name) => {
 
 export default function RecentSales({ sales }) {
     return (
-        <div className="bg-white rounded-card shadow-card border border-surface-line p-6">
+        <div className="h-full bg-white rounded-card shadow-card border border-surface-line p-6">
 
             <div className="flex items-center justify-between mb-5">
                 <h2 className="font-semibold text-slate-900">

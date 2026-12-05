@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
-import { Plus, Wallet, AlertTriangle, CheckCircle2, Receipt } from "lucide-react";
+import { Wallet, AlertTriangle, CheckCircle2, Receipt } from "lucide-react";
 import PaymentModal from "../components/PaymentModal";
 import { payDebt } from "../services/debtService";
 import DebtTable from "../components/DebtTable";
-import SaleModal from "../components/SaleModal";
 import SearchBar from "../components/SearchBar";
 import { getCustomerCreditSales } from "../services/saleService";
 import BorrowedProductsModal from "../components/BorrowedProductsModal";
+import ConfirmModal from "../components/ConfirmModal";
+import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../utils/apiError";
 
 import {
     getDebts,
@@ -14,7 +16,6 @@ import {
     deleteDebt
 } from "../services/debtService";
 
-import { getCustomers } from "../services/customerService";
 
 const peso = (value) =>
     Number(value ?? 0).toLocaleString("en-PH", {
@@ -51,17 +52,16 @@ function StatCard({ icon: Icon, label, value, tone = "brand" }) {
 function Debts() {
 
     const [debts, setDebts] = useState([]);
-    const [customers, setCustomers] = useState([]);
     const [search, setSearch] = useState("");
 
-    const [isModalOpen, setIsModalOpen] = useState(false);
-    const [selectedDebt, setSelectedDebt] = useState(null);
 
     const [isPaymentOpen, setIsPaymentOpen] = useState(false);
     const [selectedPaymentDebt, setSelectedPaymentDebt] = useState(null);
 
     const [isViewOpen, setIsViewOpen] = useState(false);
     const [customerSales, setCustomerSales] = useState([]);
+
+    const [debtToDelete, setDebtToDelete] = useState(null);
 
     async function loadDebts() {
 
@@ -79,21 +79,6 @@ function Debts() {
 
     }
 
-    async function loadCustomers() {
-
-        try {
-
-            const data = await getCustomers();
-            setCustomers(data);
-
-        }
-        catch (error) {
-
-            console.error(error);
-
-        }
-
-    }
     async function handlePay(paymentAmount) {
 
         try {
@@ -108,21 +93,14 @@ function Debts() {
 
             await loadDebts();
 
+            toast.success("Payment recorded.");
+
         }
         catch (error) {
 
             console.error(error);
 
-            if (error.response) {
-
-                alert(error.response.data);
-
-            }
-            else {
-
-                alert("Unable to process payment.");
-
-            }
+            toast.error(getApiErrorMessage(error, "Unable to process payment."));
 
         }
 
@@ -130,18 +108,26 @@ function Debts() {
     useEffect(() => {
 
         loadDebts();
-        loadCustomers();
 
     }, []);
 
 
-    async function handleDelete(debt) {
+    // Ask first (popup), delete only after the user confirms
+    function handleDelete(debt) {
 
-        if (!window.confirm("Delete this debt?")) return;
+        setDebtToDelete(debt);
+
+    }
+
+    async function confirmDeleteDebt() {
+
+        if (!debtToDelete) return;
 
         try {
 
-            await deleteDebt(debt.id);
+            await deleteDebt(debtToDelete.id);
+
+            toast.success("Debt deleted.");
 
             loadDebts();
 
@@ -150,7 +136,12 @@ function Debts() {
 
             console.error(error);
 
-            alert("Unable to delete debt.");
+            toast.error(getApiErrorMessage(error, "Unable to delete debt."));
+
+        }
+        finally {
+
+            setDebtToDelete(null);
 
         }
 
@@ -192,7 +183,7 @@ function Debts() {
         }
         catch (error) {
             console.error(error);
-            alert("Unable to load borrowed products.");
+            toast.error("Unable to load borrowed products.");
         }
     }
 
@@ -253,29 +244,10 @@ function Debts() {
                     />
                 </div>
 
-                <button
-                    onClick={() => {
-
-                        setSelectedDebt(null);
-                        setIsModalOpen(true);
-
-                    }}
-                    className="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-control text-sm font-semibold transition-colors shrink-0"
-                >
-
-                    <Plus size={16} />
-                    New sale
-
-                </button>
-
             </div>
 
             <DebtTable
                 debts={debts}
-                onEdit={(debt) => {
-                    setSelectedDebt(debt);
-                    setIsModalOpen(true);
-                }}
                 onDelete={handleDelete}
                 onPay={(debt) => {
                     setSelectedPaymentDebt(debt);
@@ -284,14 +256,6 @@ function Debts() {
                 onView={handleViewBorrowedProducts}
             />
 
-            <SaleModal
-                isOpen={isModalOpen}
-                onClose={() => {
-                    setIsModalOpen(false);
-                    setSelectedDebt(null);
-                }}
-                onSuccess={loadDebts}
-            />
             <PaymentModal
                 isOpen={isPaymentOpen}
                 debt={selectedPaymentDebt}
@@ -303,6 +267,21 @@ function Debts() {
 
                 }}
             />
+            <ConfirmModal
+                isOpen={!!debtToDelete}
+                title="Delete debt"
+                message={
+                    debtToDelete
+                        ? `Are you sure you want to delete the debt of ${debtToDelete.customerName || "this customer"}?`
+                        : ""
+                }
+                warning="This action cannot be undone."
+                confirmLabel="Delete"
+                tone="danger"
+                onConfirm={confirmDeleteDebt}
+                onClose={() => setDebtToDelete(null)}
+            />
+
             <BorrowedProductsModal
                 isOpen={isViewOpen}
                 sales={customerSales}

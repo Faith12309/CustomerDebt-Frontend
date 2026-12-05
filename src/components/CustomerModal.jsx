@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { X, UploadCloud, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { X, UploadCloud, Loader2, CheckCircle2, AlertCircle, ShieldCheck } from "lucide-react";
+import api from "../api/api";
+import { getApiErrorMessage } from "../utils/apiError";
+import {
+    ID_TYPES,
+    getIdHint,
+    normalizeIdNumber,
+    validateIdNumber,
+} from "../utils/idFormats";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -24,6 +32,25 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [idNumberTouched, setIdNumberTouched] = useState(false);
+
+    // The staff member must tick this before saving a new or changed ID
+    const [idVerified, setIdVerified] = useState(false);
+
+    // Does the ID need to be checked again? (new customer, or the ID was changed)
+    const idChanged =
+        !customer ||
+        form.idType !== customer.idType ||
+        normalizeIdNumber(form.idNumber) !== normalizeIdNumber(customer.idNumber) ||
+        form.idImage !== customer.idImage;
+
+    const idNumberError = form.idType
+        ? validateIdNumber(form.idType, form.idNumber)
+        : "";
+    const showIdNumberError =
+        !!form.idNumber.trim() && idNumberTouched && !!idNumberError;
+    const idNumberLooksOk =
+        !!form.idNumber.trim() && !!form.idType && !idNumberError;
 
     const handleChange = (e) => {
         setError("");
@@ -31,6 +58,11 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
             ...prev,
             [e.target.name]: e.target.value,
         }));
+
+        // Changing the ID means it has to be checked again
+        if (e.target.name === "idType" || e.target.name === "idNumber") {
+            setIdVerified(false);
+        }
     };
 
     const handleFileChange = async (e) => {
@@ -52,30 +84,19 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
             setError("");
             setUploading(true);
 
-            const token = localStorage.getItem("token");
             const formData = new FormData();
             formData.append("file", file);
 
-            const response = await fetch(
-                "https://customerdebtsystem.runasp.net/api/Customer/upload-id",
-                {
-                    method: "POST",
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                    body: formData,
-                }
-            );
+            // Uses the same server as the rest of the app (live or local)
+            const { data } = await api.post("/Customer/upload-id", formData);
 
-            if (!response.ok) throw new Error("Upload failed");
-
-            const data = await response.json();
             setForm((prev) => ({
                 ...prev,
                 idImage: data.imageUrl,
             }));
-        } catch {
-            setError("Image upload failed. Please try again.");
+            setIdVerified(false);
+        } catch (err) {
+            setError(getApiErrorMessage(err, "Image upload failed. Please try again."));
         } finally {
             setUploading(false);
         }
@@ -83,6 +104,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
 
     const handleRemoveImage = () => {
         setForm((prev) => ({ ...prev, idImage: "" }));
+        setIdVerified(false);
     };
 
     const handleSubmit = async (e) => {
@@ -96,13 +118,21 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
         if (!form.address.trim()) return setError("Please enter the address.");
         if (!form.idType) return setError("Please select an ID type.");
         if (!form.idNumber.trim()) return setError("Please enter the ID number.");
+        if (idNumberError) {
+            setIdNumberTouched(true);
+            return setError(idNumberError);
+        }
         if (uploading)
             return setError("Please wait for the image upload to finish.");
         if (!form.idImage) return setError("Please upload a valid ID image.");
+        if (idChanged && !idVerified)
+            return setError(
+                "Please tick the box to confirm you checked the ID and it matches the details."
+            );
 
         setSaving(true);
         try {
-            const result = await onSave(form);
+            const result = await onSave({ ...form, idVerified: idChanged && idVerified });
             if (result?.error) {
                 setError(result.error);
                 setSaving(false);
@@ -134,7 +164,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                             {customer ? "Edit customer" : "Add customer"}
                         </h2>
                         <p className="text-sm text-slate-500 mt-0.5">
-                            Enter customer details and upload a valid government-issued ID.
+                            Enter customer details and upload a valid ID.
                         </p>
                     </div>
                     <button
@@ -234,17 +264,11 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     className={fieldCls}
                                 >
                                     <option value="">Select valid ID</option>
-                                    <option value="PhilSys National ID">PhilSys National ID</option>
-                                    <option value="Driver's License">Driver's License</option>
-                                    <option value="Passport">Passport</option>
-                                    <option value="UMID">UMID</option>
-                                    <option value="SSS ID">SSS ID</option>
-                                    <option value="PhilHealth ID">PhilHealth ID</option>
-                                    <option value="TIN ID">TIN ID</option>
-                                    <option value="Postal ID">Postal ID</option>
-                                    <option value="Voter's ID">Voter's ID</option>
-                                    <option value="Senior Citizen ID">Senior Citizen ID</option>
-                                    <option value="PWD ID">PWD ID</option>
+                                    {ID_TYPES.map((type) => (
+                                        <option key={type} value={type}>
+                                            {type}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -256,10 +280,33 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     type="text"
                                     name="idNumber"
                                     value={form.idNumber}
-                                    onChange={handleChange}
-                                    placeholder="Enter ID number"
-                                    className={fieldCls}
+                                    onChange={(e) => {
+                                        const cleaned = e.target.value
+                                            .toUpperCase()
+                                            .replace(/[^A-Z0-9\-\s/]/g, "");
+                                        handleChange({
+                                            target: { name: "idNumber", value: cleaned },
+                                        });
+                                    }}
+                                    onBlur={() => setIdNumberTouched(true)}
+                                    placeholder={getIdHint(form.idType)}
+                                    maxLength={40}
+                                    className={`${fieldCls} ${
+                                        showIdNumberError
+                                            ? "border-red-400 focus:border-red-500 focus:ring-red-500/10"
+                                            : ""
+                                    }`}
                                 />
+                                {showIdNumberError && (
+                                    <p className="mt-1.5 text-xs text-red-600">
+                                        {idNumberError}
+                                    </p>
+                                )}
+                                {!showIdNumberError && idNumberLooksOk && (
+                                    <p className="mt-1.5 flex items-center gap-1 text-xs text-emerald-600">
+                                        <CheckCircle2 size={13} /> Format looks correct.
+                                    </p>
+                                )}
                             </div>
                         </div>
 
@@ -338,6 +385,51 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                 </div>
                             )}
                         </div>
+
+                        {/* Staff confirmation: the person at the counter is responsible for this check */}
+                        {idChanged ? (
+                            <label
+                                className={`flex items-start gap-3 rounded-card border p-4 cursor-pointer transition-colors ${
+                                    idVerified
+                                        ? "border-emerald-300 bg-emerald-50/60"
+                                        : "border-surface-line bg-surface-muted/50 hover:border-brand-500"
+                                }`}
+                            >
+                                <input
+                                    type="checkbox"
+                                    checked={idVerified}
+                                    onChange={(e) => {
+                                        setError("");
+                                        setIdVerified(e.target.checked);
+                                    }}
+                                    className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-600"
+                                />
+                                <span>
+                                    <span className="block text-sm font-semibold text-slate-900">
+                                        I checked the ID
+                                    </span>
+                                    <span className="mt-0.5 block text-xs leading-4 text-slate-500">
+                                        The ID is valid and the photo matches the name and
+                                        ID number I typed. My name and the time are saved
+                                        as the one who checked it.
+                                    </span>
+                                </span>
+                            </label>
+                        ) : (
+                            customer?.idVerifiedBy && (
+                                <div className="flex items-center gap-2 rounded-control border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-sm text-emerald-700">
+                                    <ShieldCheck size={16} className="shrink-0" />
+                                    <span>
+                                        ID checked by{" "}
+                                        <span className="font-semibold">{customer.idVerifiedBy}</span>
+                                        {customer.idVerifiedAt && (
+                                            <> on {new Date(customer.idVerifiedAt).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })}</>
+                                        )}
+                                        .
+                                    </span>
+                                </div>
+                            )
+                        )}
                     </div>
                 </form>
 

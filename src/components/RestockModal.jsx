@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { X, PackagePlus } from "lucide-react";
 import { restockProduct } from "../services/productService";
+import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../utils/apiError";
 
 const labelCls = "block text-sm font-medium text-slate-700 mb-1.5";
 const fieldCls =
@@ -8,9 +10,14 @@ const fieldCls =
 const readOnlyCls =
     "w-full h-10 rounded-control border border-surface-line bg-surface-muted px-3 text-sm text-slate-600";
 
-const RestockModal = ({ isOpen, onClose, product }) => {
+const RestockModal = ({ isOpen, onClose, product, onSaved }) => {
     const [quantity, setQuantity] = useState("");
     const handleRestock = async () => {
+        if (!quantity || Number(quantity) <= 0) {
+            toast.error("Enter a quantity greater than 0.");
+            return;
+        }
+
         try {
 
             await restockProduct(
@@ -18,17 +25,19 @@ const RestockModal = ({ isOpen, onClose, product }) => {
                 Number(quantity)
             );
 
-            alert("Restocked successfully!");
+            toast.success("Stock added.");
+
+            setQuantity("");
 
             onClose();
 
-            window.location.reload();
+            if (onSaved) onSaved();
 
         } catch (error) {
 
             console.error(error);
 
-            alert("Restock failed.");
+            toast.error(getApiErrorMessage(error, "Restock failed."));
 
         }
     };
@@ -83,7 +92,7 @@ const RestockModal = ({ isOpen, onClose, product }) => {
 
                         <input
                             type="text"
-                            value={product.name}
+                            value={`${product.name} ${product.size || ""}`.trim()}
                             disabled
                             className={readOnlyCls}
                         />

@@ -47,3 +47,43 @@ export const searchCustomer = async (keyword) => {
     return response.data;
 
 };
+
+export const getCustomerDebts = async (id) => {
+
+    const response = await api.get(`/Customer/${id}/debts`);
+
+    return response.data;
+
+};
+
+export const getArchivedCustomers = async () => {
+
+    const response = await api.get("/Customer/archived");
+
+    return response.data;
+
+};
+
+export const restoreCustomer = async (id) => {
+
+    const response = await api.post(`/Customer/${id}/restore`);
+
+    return response.data;
+
+};
+
+export const deleteArchivedCustomer = async (id) => {
+
+    const response = await api.delete(`/Customer/archived/${id}`);
+
+    return response.data;
+
+};
+
+export const deleteAllArchivedCustomers = async () => {
+
+    const response = await api.delete("/Customer/archived");
+
+    return response.data;
+
+};

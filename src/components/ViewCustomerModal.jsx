@@ -88,6 +88,23 @@ const ViewCustomerModal = ({ isOpen, onClose, customer }) => {
                             label="ID number"
                             value={customer.idNumber}
                         />
+                        <DetailRow
+                            icon={BadgeCheck}
+                            label="ID checked by"
+                            value={
+                                customer.idVerifiedBy
+                                    ? `${customer.idVerifiedBy}${
+                                          customer.idVerifiedAt
+                                              ? " \u00B7 " +
+                                                new Date(customer.idVerifiedAt).toLocaleString("en-PH", {
+                                                    dateStyle: "medium",
+                                                    timeStyle: "short",
+                                                })
+                                              : ""
+                                      }`
+                                    : "Not recorded"
+                            }
+                        />
                     </div>
 
                     {/* Valid ID */}

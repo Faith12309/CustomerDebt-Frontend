@@ -1,32 +1,24 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { X, Pencil } from "lucide-react";
-import { updateProduct } from "../services/productService";
-
-const CATEGORY_OPTIONS = [
-    "Beverages",
-    "Snacks",
-    "Personal Care",
-    "Household",
-    "Others",
-];
-
-const UNIT_OPTIONS = [
-    "piece",
-    "sachet",
-    "pack",
-    "can",
-    "bottle",
-    "kg",
-    "box",
-];
+import { updateProduct, getProducts } from "../services/productService";
+import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../utils/apiError";
+import ComboField from "./ComboField";
+import { validateSize, productKey, SIZE_HINT } from "../utils/productSize";
+import {
+    DEFAULT_CATEGORIES,
+    DEFAULT_UNITS,
+    buildOptions,
+} from "../utils/productOptions";
 
 const labelCls = "block text-sm font-medium text-slate-700 mb-1.5";
 const fieldCls =
     "w-full h-10 rounded-control border border-surface-line bg-white px-3 text-sm text-slate-800 placeholder-slate-400 outline-none transition focus:border-brand-600 focus:ring-4 focus:ring-brand-600/10";
 
-const EditProductModal = ({ isOpen, onClose, product }) => {
+const EditProductModal = ({ isOpen, onClose, product, onSaved }) => {
     const [form, setForm] = useState({
         name: "",
+        size: "",
         category: "",
         unit: "",
         price: "",
@@ -36,6 +28,7 @@ const EditProductModal = ({ isOpen, onClose, product }) => {
         if (product) {
             setForm({
                 name: product.name || "",
+                size: product.size || "",
                 category: product.category || "",
                 unit: product.unit || "",
                 price: product.price ?? "",
@@ -43,42 +36,101 @@ const EditProductModal = ({ isOpen, onClose, product }) => {
         }
     }, [product]);
 
+    // Categories and units come from the products already saved,
+    // so any new one the user adds shows up here next time.
+    const [existingProducts, setExistingProducts] = useState([]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        getProducts()
+            .then(setExistingProducts)
+            .catch((error) => console.error(error));
+    }, [isOpen]);
+
+    const categoryOptions = buildOptions(
+        existingProducts,
+        "category",
+        DEFAULT_CATEGORIES,
+        "Others"
+    );
+    const unitOptions = buildOptions(existingProducts, "unit", DEFAULT_UNITS);
+    // Only real sizes (number + unit) are offered in the list
+    const sizeOptions = buildOptions(existingProducts, "size", []).filter(
+        (size) => validateSize(size) === ""
+    );
+
+    // Other products that have the same name (for example Milo 24g and Milo 300g)
+    const sameNameProducts = existingProducts.filter(
+        (p) =>
+            productKey(p.name) === productKey(form.name) &&
+            productKey(form.name) !== "" &&
+            p.id !== (typeof product !== "undefined" && product ? product.id : 0)
+    );
+    const sameNameProduct = sameNameProducts[0];
+
     const handleSave = async () => {
         if (!form.name.trim()) {
-            alert("Product name is required.");
+            toast.error("Product name is required.");
+            return;
+        }
+
+        const sizeProblem = validateSize(form.size);
+        if (sizeProblem) {
+            toast.error(sizeProblem);
             return;
         }
 
         if (!form.category) {
-            alert("Please select a category.");
+            toast.error("Please select or enter a category.");
             return;
         }
 
+        if (sameNameProduct) {
+            if (!sameNameProducts.some((p) => productKey(p.category) === productKey(form.category))) {
+                toast.error(
+                    `${sameNameProduct.name} is already in the "${sameNameProduct.category}" category. Products with the same name must use the same category.`
+                );
+                return;
+            }
+
+            if (!form.size.trim()) {
+                toast.error(`Add a size to tell this ${sameNameProduct.name} apart from the other one.`);
+                return;
+            }
+
+            if (sameNameProducts.some((p) => productKey(p.size) === productKey(form.size))) {
+                toast.error(`${form.name.trim()} ${form.size.trim()} already exists.`);
+                return;
+            }
+        }
+
         if (!form.unit) {
-            alert("Please select a unit.");
+            toast.error("Please select or enter a unit.");
             return;
         }
 
         if (form.price === "" || Number(form.price) < 0) {
-            alert("Please enter a valid price.");
+            toast.error("Please enter a valid price.");
             return;
         }
 
         try {
             await updateProduct(product.id, {
                 name: form.name.trim(),
+                size: form.size.trim(),
                 category: form.category,
                 unit: form.unit,
                 price: Number(form.price),
                 stock: product.stock,
             });
 
-            alert("Product updated successfully!");
+            toast.success("Product updated.");
             onClose();
-            window.location.reload();
+            if (onSaved) onSaved();
         } catch (error) {
             console.error(error);
-            alert("Failed to update product.");
+            toast.error(getApiErrorMessage(error, "Failed to update product."));
         }
     };
 
@@ -122,19 +174,39 @@ const EditProductModal = ({ isOpen, onClose, product }) => {
                 </div>
 
                 <div className="px-6 py-6 space-y-4">
-                    <div>
-                        <label className={labelCls}>Product name</label>
-                        <input
-                            type="text"
-                            value={form.name}
-                            onChange={(e) =>
-                                setForm({
-                                    ...form,
-                                    name: e.target.value,
-                                })
-                            }
-                            className={fieldCls}
-                        />
+                    <div className="grid grid-cols-3 gap-4">
+                        <div className="col-span-2">
+                            <label className={labelCls}>Product name</label>
+                            <input
+                                type="text"
+                                value={form.name}
+                                onChange={(e) =>
+                                    setForm({
+                                        ...form,
+                                        name: e.target.value,
+                                    })
+                                }
+                                className={fieldCls}
+                            />
+                        </div>
+
+                        <div>
+                            <label className={labelCls}>Size</label>
+                            <ComboField
+                                className={fieldCls}
+                                value={form.size}
+                                onChange={(size) =>
+                                    setForm((f) => ({ ...f, size }))
+                                }
+                                options={sizeOptions}
+                                placeholder="e.g. 24g"
+                                format="none"
+                                maxLength={20}
+                            />
+                            <p className="mt-1 text-[11px] text-slate-500">
+                                {SIZE_HINT}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
@@ -142,46 +214,32 @@ const EditProductModal = ({ isOpen, onClose, product }) => {
                             <label className={labelCls}>
                                 Category <span className="text-red-500">*</span>
                             </label>
-                            <select
+                            <ComboField
                                 className={fieldCls}
                                 value={form.category}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        category: e.target.value,
-                                    })
+                                onChange={(category) =>
+                                    setForm((f) => ({ ...f, category }))
                                 }
-                            >
-                                <option value="">Select category</option>
-                                {CATEGORY_OPTIONS.map((cat) => (
-                                    <option key={cat} value={cat}>
-                                        {cat}
-                                    </option>
-                                ))}
-                            </select>
+                                options={categoryOptions}
+                                placeholder="Select or type a category"
+                                format="title"
+                            />
                         </div>
 
                         <div>
                             <label className={labelCls}>
                                 Unit <span className="text-red-500">*</span>
                             </label>
-                            <select
+                            <ComboField
                                 className={fieldCls}
                                 value={form.unit}
-                                onChange={(e) =>
-                                    setForm({
-                                        ...form,
-                                        unit: e.target.value,
-                                    })
+                                onChange={(unit) =>
+                                    setForm((f) => ({ ...f, unit }))
                                 }
-                            >
-                                <option value="">Select unit</option>
-                                {UNIT_OPTIONS.map((unit) => (
-                                    <option key={unit} value={unit}>
-                                        {unit}
-                                    </option>
-                                ))}
-                            </select>
+                                options={unitOptions}
+                                placeholder="Select or type a unit"
+                                format="lower"
+                            />
                         </div>
                     </div>
 

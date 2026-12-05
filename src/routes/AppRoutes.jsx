@@ -1,6 +1,9 @@
 import { Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "../pages/Login";
+import ForgotPassword from "../pages/ForgotPassword";
+import ResetPassword from "../pages/ResetPassword";
+import ChangePassword from "../pages/ChangePassword";
 import Dashboard from "../pages/Dashboard";
 import Customers from "../pages/Customers";
 import Debts from "../pages/Debts";
@@ -22,15 +25,33 @@ function AdminRoute({ children }) {
     return children;
 }
 
+// Blocks the app while the user still has a temporary password
+function RequirePasswordChange({ children }) {
+    if (localStorage.getItem("mustChangePassword") === "true") {
+        return <Navigate to="/change-password" replace />;
+    }
+
+    return children;
+}
+
 function AppRoutes() {
     return (
         <Routes>
             {/* Login */}
             <Route path="/" element={<Navigate to="/login" />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
+            <Route path="/change-password" element={<ChangePassword />} />
 
             {/* Main Layout */}
-            <Route element={<MainLayout />}>
+            <Route
+                element={
+                    <RequirePasswordChange>
+                        <MainLayout />
+                    </RequirePasswordChange>
+                }
+            >
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/customers" element={<Customers />} />
                 <Route path="/products" element={<Products />} />

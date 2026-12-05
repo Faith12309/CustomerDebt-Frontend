@@ -1,4 +1,4 @@
-﻿import {
+import {
     Store,
     User,
     Lock,
@@ -42,6 +42,15 @@ function Login() {
             localStorage.setItem("token", response.data.token);
             localStorage.setItem("role", response.data.role);
             localStorage.setItem("username", response.data.username);
+
+            // A Staff with a temporary password must choose a new one first
+            if (response.data.mustChangePassword) {
+                localStorage.setItem("mustChangePassword", "true");
+                navigate("/change-password");
+                return;
+            }
+
+            localStorage.removeItem("mustChangePassword");
             toast.success("Login successful!");
             navigate("/dashboard");
         } catch (error) {
@@ -164,19 +173,11 @@ function Login() {
                                         </button>
                                     </div>
                                 </div>
-                                {/* Remember me & forgot password */}
-                                <div className="flex items-center justify-between pt-1">
-                                    <label className="flex items-center gap-2 cursor-pointer">
-                                        <input
-                                            type="checkbox"
-                                            className="w-4 h-4 rounded accent-brand-600"
-                                        />
-                                        <span className="text-slate-600 text-sm">
-                                            Remember me
-                                        </span>
-                                    </label>
+                                {/* Forgot password */}
+                                <div className="flex items-center justify-end pt-1">
                                     <button
                                         type="button"
+                                        onClick={() => navigate("/forgot-password")}
                                         className="text-brand-600 hover:text-brand-700 text-sm font-semibold transition-colors"
                                     >
                                         Forgot password?

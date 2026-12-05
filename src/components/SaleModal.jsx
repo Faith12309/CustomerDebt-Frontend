@@ -1,9 +1,13 @@
 ﻿import { useEffect, useState } from "react";
-import { Plus, Trash2, ShoppingCart, X } from "lucide-react";
+import { Plus, Trash2, ShoppingCart, X, UserPlus } from "lucide-react";
 
-import { getCustomers } from "../services/customerService";
+import { getCustomers, addCustomer } from "../services/customerService";
+import CustomerModal from "./CustomerModal";
+import { productLabel } from "../utils/productLabel";
 import { getProducts } from "../services/productService";
 import { createSale } from "../services/saleService";
+import { toast } from "react-hot-toast";
+import { getApiErrorMessage } from "../utils/apiError";
 
 const peso = (value) =>
     Number(value ?? 0).toLocaleString("en-PH", {
@@ -31,6 +35,9 @@ function SaleModal({
     const [items, setItems] = useState([]);
     const [paymentType, setPaymentType] = useState("cash");
     const [dueDate, setDueDate] = useState("");
+    const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
+
+    const today = new Date().toISOString().slice(0, 10);
 
     const loadCustomers = async () => {
 
@@ -42,7 +49,7 @@ function SaleModal({
         } catch (error) {
 
             console.error(error);
-            alert("Failed to load customers.");
+            toast.error("Failed to load customers.");
 
         }
 
@@ -58,7 +65,7 @@ function SaleModal({
         } catch (error) {
 
             console.error(error);
-            alert("Failed to load products.");
+            toast.error("Failed to load products.");
 
         }
 
@@ -79,6 +86,7 @@ function SaleModal({
             setItems([]);
             setPaymentType("cash");
             setDueDate("");
+            setIsAddCustomerOpen(false);
 
         };
 
@@ -92,14 +100,14 @@ function SaleModal({
 
         if (!productId) {
 
-            alert("Please select a product.");
+            toast.error("Please select a product.");
             return;
 
         }
 
-        if (quantity <= 0) {
+        if (!Number.isInteger(quantity) || quantity <= 0) {
 
-            alert("Invalid quantity.");
+            toast.error("Quantity must be a whole number, 1 or more.");
             return;
 
         }
@@ -113,6 +121,20 @@ function SaleModal({
         const existingItem = items.find(
             item => item.productId === product.id
         );
+
+        // Do not sell more than what is in stock
+        const alreadyInSale = existingItem ? existingItem.quantity : 0;
+
+        if (alreadyInSale + quantity > product.stock) {
+
+            toast.error(
+                product.stock <= 0
+                    ? `${productLabel(product)} is out of stock.`
+                    : `Only ${product.stock} ${product.unit || ""} of ${productLabel(product)} left.`
+            );
+            return;
+
+        }
 
         if (existingItem) {
 
@@ -146,7 +168,7 @@ function SaleModal({
                 {
 
                     productId: product.id,
-                    name: product.name,
+                    name: productLabel(product),
                     quantity,
                     unitPrice: product.price,
                     subtotal: product.price * quantity
@@ -175,20 +197,55 @@ function SaleModal({
 
     );
 
+    // Add a new customer without leaving the sale form.
+    // Returns { error } on a problem, or {} on success (what CustomerModal expects).
+    const handleNewCustomer = async (customer) => {
+
+        try {
+
+            const saved = await addCustomer({
+                ...customer,
+                fullName: customer.fullName.trim().replace(/\s+/g, " "),
+                address: customer.address.trim(),
+                idNumber: customer.idNumber.trim(),
+            });
+
+            await loadCustomers();
+            setCustomerId(String(saved.id));
+            setIsAddCustomerOpen(false);
+            toast.success("Customer added.");
+
+            return {};
+
+        } catch (err) {
+
+            return { error: getApiErrorMessage(err, "Unable to save customer.") };
+
+        }
+
+    };
+
     const handleSubmit = async (e) => {
 
         e.preventDefault();
 
         if (paymentType === "credit" && !customerId) {
 
-            alert("Please select a customer.");
+            toast.error("Please select a customer.");
+            return;
+
+        }
+
+        if (paymentType === "credit" && !dueDate) {
+
+            toast.error("Please choose a due date.");
             return;
 
         }
 
         if (items.length === 0) {
 
-            alert("Please add at least one product.");
+            toast.error("Please add at least one product.");
             return;
 
         }
@@ -217,10 +274,10 @@ function SaleModal({
                 }))
             });
 
-            alert(
+            toast.success(
                 paymentType === "credit"
-                    ? "Credit sale recorded successfully."
-                    : "Cash sale recorded successfully."
+                    ? "Credit sale recorded."
+                    : "Cash sale recorded."
             );
 
             setCustomerId("");
@@ -228,6 +285,7 @@ function SaleModal({
             setQuantity(1);
             setItems([]);
             setPaymentType("cash");
+            setDueDate("");
 
             if (onSuccess) {
 
@@ -241,12 +299,13 @@ function SaleModal({
 
             console.error(err);
 
-            alert(
-                err.response?.data?.message ||
-                err.response?.data ||
-                (paymentType === "credit"
-                    ? "Failed to save credit sale."
-                    : "Failed to save cash sale.")
+            toast.error(
+                getApiErrorMessage(
+                    err,
+                    paymentType === "credit"
+                        ? "Failed to save credit sale."
+                        : "Failed to save cash sale."
+                )
             );
 
         }
@@ -255,6 +314,7 @@ function SaleModal({
     if (!isOpen) return null;
 
     return (
+        <>
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink-950/50 backdrop-blur-[2px]">
 
             <div
@@ -298,72 +358,96 @@ function SaleModal({
                     className="px-8 py-6 space-y-5 overflow-y-auto"
                 >
 
-                    {/* Payment Type */}
+                    {/* Payment type */}
 
                     <div>
                         <label className={labelCls}>
                             Payment type
                         </label>
 
-                        <select
-                            value={paymentType}
-                            onChange={(e) => setPaymentType(e.target.value)}
-                            className={fieldCls}
-                        >
-                            <option value="cash">Cash</option>
-                            <option value="credit">Credit</option>
-                        </select>
+                        <div className="inline-flex rounded-control border border-surface-line bg-surface-muted/60 p-1">
+                            {[
+                                { key: "cash", label: "Cash" },
+                                { key: "credit", label: "Credit (utang)" },
+                            ].map((opt) => (
+                                <button
+                                    key={opt.key}
+                                    type="button"
+                                    onClick={() => setPaymentType(opt.key)}
+                                    className={`px-5 py-1.5 rounded-control text-sm font-semibold transition-colors ${paymentType === opt.key
+                                        ? "bg-white text-brand-700 shadow-card"
+                                        : "text-slate-500 hover:text-slate-800"
+                                        }`}
+                                >
+                                    {opt.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {paymentType === "cash" && (
+                            <p className="text-xs text-slate-500 mt-2">
+                                Cash sales do not need a customer record.
+                            </p>
+                        )}
                     </div>
 
                     {paymentType === "credit" && (
-                        <div>
-                            <label className={labelCls}>
-                                Due date
-                            </label>
+                        <div className="grid grid-cols-1 sm:grid-cols-[1fr_200px] gap-4">
 
-                            <input
-                                type="date"
-                                value={dueDate}
-                                onChange={(e) => setDueDate(e.target.value)}
-                                className={fieldCls}
-                            />
-                        </div>
-                    )}
+                            <div>
+                                <label className={labelCls}>
+                                    Customer
+                                </label>
 
-                    {paymentType === "credit" && (
-
-                        <div>
-
-                            <label className={labelCls}>
-                                Customer
-                            </label>
-
-                            <select
-                                value={customerId}
-                                onChange={(e) => setCustomerId(e.target.value)}
-                                className={fieldCls}
-                            >
-
-                                <option value="">
-                                    Select customer
-                                </option>
-
-                                {customers.map((customer) => (
-
-                                    <option
-                                        key={customer.id}
-                                        value={customer.id}
+                                <div className="flex gap-2">
+                                    <select
+                                        value={customerId}
+                                        onChange={(e) => setCustomerId(e.target.value)}
+                                        className={fieldCls}
                                     >
-                                        {customer.fullName}
-                                    </option>
+                                        <option value="">
+                                            Select customer
+                                        </option>
 
-                                ))}
+                                        {customers.map((customer) => (
+                                            <option
+                                                key={customer.id}
+                                                value={customer.id}
+                                            >
+                                                {customer.fullName}
+                                            </option>
+                                        ))}
+                                    </select>
 
-                            </select>
+                                    <button
+                                        type="button"
+                                        onClick={() => setIsAddCustomerOpen(true)}
+                                        title="Add a new customer"
+                                        className="flex h-10 shrink-0 items-center gap-1.5 rounded-control border border-surface-line bg-white px-3 text-sm font-semibold text-brand-700 hover:bg-brand-50 transition-colors"
+                                    >
+                                        <UserPlus size={16} />
+                                        New
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label className={labelCls}>
+                                    Due date
+                                </label>
+
+                                <input
+                                    type="date"
+                                    min={today}
+                                    value={dueDate}
+                                    onChange={(e) => setDueDate(e.target.value)}
+                                    className={fieldCls}
+                                />
+                            </div>
 
                         </div>
-
                     )}
+
                     {/* Product */}
 
                     <div>
@@ -383,16 +467,28 @@ function SaleModal({
                                     Select product
                                 </option>
 
-                                {products.map((product) => (
+                                {[...products]
+                                    .filter((product) => product.isActive !== false)
+                                    .sort((a, b) =>
+                                        productLabel(a).localeCompare(productLabel(b), undefined, {
+                                            sensitivity: "base",
+                                            numeric: true,
+                                        })
+                                    )
+                                    .map((product) => (
 
-                                    <option
-                                        key={product.id}
-                                        value={product.id}
-                                    >
-                                        {product.name}
-                                    </option>
+                                        <option
+                                            key={product.id}
+                                            value={product.id}
+                                            disabled={product.stock <= 0}
+                                        >
+                                            {productLabel(product)}
+                                            {product.stock <= 0
+                                                ? " (out of stock)"
+                                                : ` (${product.stock} left)`}
+                                        </option>
 
-                                ))}
+                                    ))}
 
                             </select>
 
@@ -567,6 +663,17 @@ function SaleModal({
             </div>
 
         </div>
+
+        {/* Outside the blurred overlay so it sits on top correctly */}
+        {isAddCustomerOpen && (
+            <CustomerModal
+                isOpen={isAddCustomerOpen}
+                customer={null}
+                onSave={handleNewCustomer}
+                onClose={() => setIsAddCustomerOpen(false)}
+            />
+        )}
+        </>
     );
 
 }

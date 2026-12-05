@@ -1,4 +1,4 @@
-import { Pencil, Trash2, Wallet, Eye } from "lucide-react";
+import { Trash2, Wallet, Eye } from "lucide-react";
 
 
 const role = localStorage.getItem("role");
@@ -33,7 +33,6 @@ const iconBtnDisabled =
 
 function DebtTable({
     debts,
-    onEdit,
     onDelete,
     onPay,
     onView
@@ -122,22 +121,6 @@ function DebtTable({
                                     <td className="px-6 py-4">
                                         <div className="flex justify-center gap-1">
                                             <button
-                                                onClick={() => onEdit(debt)}
-                                                disabled={debt.status === "Paid"}
-                                                aria-label="Edit debt"
-                                                className={`${iconBtn} ${debt.status === "Paid"
-                                                    ? iconBtnDisabled
-                                                    : "text-slate-400 hover:bg-brand-50 hover:text-brand-600"
-                                                    }`}
-                                                title={
-                                                    debt.status === "Paid"
-                                                        ? "Paid debt cannot be edited"
-                                                        : "Edit Debt"
-                                                }
-                                            >
-                                                <Pencil size={17} />
-                                            </button>
-                                            <button
                                                 onClick={() => onPay(debt)}
                                                 disabled={debt.status === "Paid"}
                                                 aria-label="Pay debt"
@@ -164,9 +147,17 @@ function DebtTable({
                                             {role === "Admin" && (
                                                 <button
                                                     onClick={() => onDelete(debt)}
+                                                    disabled={debt.status !== "Paid"}
                                                     aria-label="Delete debt"
-                                                    className={`${iconBtn} text-slate-400 hover:bg-red-50 hover:text-red-600`}
-                                                    title="Delete Debt"
+                                                    className={`${iconBtn} ${debt.status !== "Paid"
+                                                        ? iconBtnDisabled
+                                                        : "text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                                        }`}
+                                                    title={
+                                                        debt.status !== "Paid"
+                                                            ? "Can't delete: this debt is not fully paid"
+                                                            : "Delete Debt"
+                                                    }
                                                 >
                                                     <Trash2 size={17} />
                                                 </button>

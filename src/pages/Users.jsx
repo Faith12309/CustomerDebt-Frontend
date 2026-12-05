@@ -4,6 +4,7 @@ import { getUsers, deleteUser } from "../services/userService";
 import EditUserModal from "../components/EditUserModal";
 import DeleteUserModal from "../components/DeleteUserModal";
 import AddUserModal from "../components/AddUserModal";
+import { toast } from "react-hot-toast";
 
 const Users = () => {
     const [users, setUsers] = useState([]);
@@ -25,17 +26,35 @@ const Users = () => {
         loadUsers();
     }, []);
 
+    const currentUsername = localStorage.getItem("username");
+    const adminCount = users.filter((u) => u.role === "Admin").length;
+
+    // Why a row can't be deleted (null = it can)
+    const getDeleteBlock = (u) => {
+        if (u.role === "Admin" && adminCount <= 1)
+            return "The Admin account can't be deleted";
+        if (currentUsername && u.username === currentUsername)
+            return "You can't delete the account you're logged in with";
+        return null;
+    };
+
     const handleDelete = async () => {
         if (!selectedUser) return;
 
         try {
             await deleteUser(selectedUser.id);
-            alert("User deleted successfully!");
+            toast.success(`Account "${selectedUser.username}" deleted.`);
             setShowDeleteModal(false);
             loadUsers();
         } catch (error) {
             console.error(error);
-            alert("Failed to delete user.");
+            const data = error.response?.data;
+            toast.error(
+                typeof data === "string" && data
+                    ? data
+                    : data?.message || "Failed to delete the account."
+            );
+            setShowDeleteModal(false);
         }
     };
 
@@ -69,6 +88,9 @@ const Users = () => {
                                     Username
                                 </th>
                                 <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500">
+                                    Email
+                                </th>
+                                <th className="text-left px-6 py-3 text-xs font-semibold text-slate-500">
                                     Role
                                 </th>
                                 <th className="text-center px-6 py-3 text-xs font-semibold text-slate-500">
@@ -100,6 +122,14 @@ const Users = () => {
                                             </div>
                                         </td>
 
+                                        <td className="px-6 py-4 text-sm text-slate-600">
+                                            {u.email || (
+                                                <span className="text-slate-400">
+                                                    Not set
+                                                </span>
+                                            )}
+                                        </td>
+
                                         <td className="px-6 py-4">
                                             <span
                                                 className={`inline-block px-2.5 py-1 rounded-full text-xs font-semibold ${u.role === "Admin"
@@ -125,24 +155,35 @@ const Users = () => {
                                                     <Pencil size={16} />
                                                 </button>
 
-                                                <button
-                                                    onClick={() => {
-                                                        setSelectedUser(u);
-                                                        setShowDeleteModal(true);
-                                                    }}
-                                                    title="Delete user"
-                                                    aria-label={`Delete ${u.username}`}
-                                                    className="p-2 rounded-control text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
-                                                >
-                                                    <Trash2 size={16} />
-                                                </button>
+                                                {(() => {
+                                                    const blocked = getDeleteBlock(u);
+
+                                                    return (
+                                                        <button
+                                                            onClick={() => {
+                                                                setSelectedUser(u);
+                                                                setShowDeleteModal(true);
+                                                            }}
+                                                            disabled={!!blocked}
+                                                            title={blocked || "Delete user"}
+                                                            aria-label={`Delete ${u.username}`}
+                                                            className={`p-2 rounded-control transition-colors ${
+                                                                blocked
+                                                                    ? "text-slate-300 cursor-not-allowed"
+                                                                    : "text-slate-400 hover:bg-red-50 hover:text-red-600"
+                                                            }`}
+                                                        >
+                                                            <Trash2 size={16} />
+                                                        </button>
+                                                    );
+                                                })()}
                                             </div>
                                         </td>
                                     </tr>
                                 ))
                             ) : (
                                 <tr>
-                                    <td colSpan="3" className="px-6 py-16">
+                                    <td colSpan="4" className="px-6 py-16">
                                         <div className="flex flex-col items-center justify-center text-center">
                                             <div className="w-12 h-12 rounded-full bg-brand-50 flex items-center justify-center mb-3">
                                                 <UsersIcon
@@ -173,6 +214,7 @@ const Users = () => {
                 onClose={() => setShowEditModal(false)}
                 user={selectedUser}
                 onSaved={loadUsers}
+                adminCount={adminCount}
             />
 
             <DeleteUserModal

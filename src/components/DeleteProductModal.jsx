@@ -32,7 +32,7 @@ const DeleteProductModal = ({ isOpen, onClose, onDelete, product }) => {
                         <p className="mt-2 text-sm text-slate-600">
                             Are you sure you want to delete
                             <span className="font-semibold text-slate-900">
-                                {" "}{product.name}
+                                {" "}{`${product.name} ${product.size || ""}`.trim()}
                             </span>?
                         </p>
 

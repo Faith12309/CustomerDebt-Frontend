@@ -1,4 +1,4 @@
-import { Pencil, Trash2, Eye, Users, MapPin, Phone } from "lucide-react";
+import { Pencil, Trash2, Eye, Users, MapPin, Phone, RotateCcw } from "lucide-react";
 
 // Rotates through a small, deliberate palette so each customer gets a
 // consistent, distinguishable avatar color based on their name.
@@ -27,7 +27,7 @@ function getAvatarStyle(fullName = "") {
     return AVATAR_STYLES[Math.abs(hash) % AVATAR_STYLES.length];
 }
 
-function CustomerTable({ customers, onEdit, onDelete, onView }) {
+function CustomerTable({ customers, onEdit, onDelete, onView, onRestore, onPermanentDelete, archived = false }) {
     return (
         <div className="bg-white rounded-card shadow-card border border-surface-line overflow-hidden">
             <div className="overflow-x-auto">
@@ -57,10 +57,12 @@ function CustomerTable({ customers, onEdit, onDelete, onView }) {
                                             <Users size={22} className="text-brand-600" />
                                         </div>
                                         <p className="text-slate-800 font-semibold">
-                                            No customers found
+                                            {archived ? "No archived customers" : "No customers found"}
                                         </p>
                                         <p className="text-slate-500 text-sm mt-1">
-                                            Add your first customer to get started.
+                                            {archived
+                                                ? "Customers you remove will appear here."
+                                                : "Add your first customer to get started."}
                                         </p>
                                     </div>
                                 </td>
@@ -116,6 +118,27 @@ function CustomerTable({ customers, onEdit, onDelete, onView }) {
                                             >
                                                 <Eye size={16} />
                                             </button>
+                                            {archived && role === "Admin" && (
+                                                <button
+                                                    onClick={() => onRestore(customer)}
+                                                    title="Restore customer"
+                                                    aria-label="Restore customer"
+                                                    className="p-2 rounded-control text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors"
+                                                >
+                                                    <RotateCcw size={16} />
+                                                </button>
+                                            )}
+                                            {archived && role === "Admin" && (
+                                                <button
+                                                    onClick={() => onPermanentDelete(customer)}
+                                                    title="Delete permanently"
+                                                    aria-label="Delete permanently"
+                                                    className="p-2 rounded-control text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
+                                                >
+                                                    <Trash2 size={16} />
+                                                </button>
+                                            )}
+                                            {!archived && (
                                             <button
                                                 onClick={() => onEdit(customer)}
                                                 title="Edit customer"
@@ -124,11 +147,12 @@ function CustomerTable({ customers, onEdit, onDelete, onView }) {
                                             >
                                                 <Pencil size={16} />
                                             </button>
-                                            {role === "Admin" && (
+                                            )}
+                                            {!archived && role === "Admin" && (
                                                 <button
                                                     onClick={() => onDelete(customer)}
-                                                    title="Delete customer"
-                                                    aria-label="Delete customer"
+                                                    title="Remove customer"
+                                                    aria-label="Remove customer"
                                                     className="p-2 rounded-control text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors"
                                                 >
                                                     <Trash2 size={16} />

@@ -1,7 +1,11 @@
 import axios from "axios";
 
 const api = axios.create({
-    baseURL: "https://customerdebtsystem.runasp.net/api"
+    // Set VITE_API_URL in .env.development to test against a local API.
+    // If it is not set (like on Vercel), the live API is used.
+    baseURL:
+        import.meta.env.VITE_API_URL ||
+        "https://customerdebtsystem.runasp.net/api"
 });
 
 api.interceptors.request.use((config) => {
@@ -18,6 +22,18 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
     (response) => response,
     (error) => {
+        // The API says the password must be changed first
+        if (
+            error.response &&
+            error.response.status === 403 &&
+            error.response.data?.code === "PASSWORD_CHANGE_REQUIRED"
+        ) {
+            localStorage.setItem("mustChangePassword", "true");
+            if (window.location.pathname !== "/change-password") {
+                window.location.href = "/change-password";
+            }
+        }
+
         if (error.response && error.response.status === 401) {
             localStorage.removeItem("token");
             // full page redirect safe to call from outside the React tree,
