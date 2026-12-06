@@ -4,6 +4,7 @@ import { createProduct, getProducts } from "../services/productService";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../utils/apiError";
 import ComboField from "./ComboField";
+import FieldError, { fieldErrorCls } from "./FieldError";
 import { validateSize, productKey, SIZE_HINT } from "../utils/productSize";
 import {
     DEFAULT_CATEGORIES,
@@ -20,6 +21,10 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
         price: "",
         stock: "",
     });
+
+    // Error message for each field, shown directly under that field
+    const [errors, setErrors] = useState({});
+    const clearError = (name) => setErrors((e) => ({ ...e, [name]: "" }));
 
     // Categories and units come from the products already saved,
     // so any new one the user adds shows up here next time.
@@ -55,38 +60,42 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
     if (!isOpen) return null;
 
     const handleSave = async () => {
-        if (!form.name.trim() || !form.price || form.stock === "") {
-            toast.error("Please fill in product name, price, and stock.");
-            return;
-        }
+        // Check every field at once, so each problem shows under its own field
+        const found = {};
+
+        if (!form.name.trim()) found.name = "Please enter the product name.";
 
         const sizeProblem = validateSize(form.size);
-        if (sizeProblem) {
-            toast.error(sizeProblem);
-            return;
-        }
+        if (sizeProblem) found.size = sizeProblem;
 
         if (!form.category) {
-            toast.error("Please select or enter a category.");
-            return;
+            found.category = "Please select or enter a category.";
         }
 
         if (sameNameProduct) {
-            if (productKey(sameNameProduct.category) !== productKey(form.category)) {
-                toast.error(
-                    `${sameNameProduct.name} is already in the "${sameNameProduct.category}" category. Products with the same name must use the same category.`
-                );
-                return;
+            if (
+                form.category &&
+                productKey(sameNameProduct.category) !== productKey(form.category)
+            ) {
+                found.category = `${sameNameProduct.name} is already in the "${sameNameProduct.category}" category. Products with the same name must use the same category.`;
             }
 
-            if (!form.size.trim()) {
-                toast.error(`Add a size to tell this ${sameNameProduct.name} apart from the other one.`);
-                return;
+            if (!found.size && !form.size.trim()) {
+                found.size = `Add a size to tell this ${sameNameProduct.name} apart from the other one.`;
             }
         }
 
-        if (!form.unit) {
-            toast.error("Please select or enter a unit.");
+        if (!form.unit) found.unit = "Please select or enter a unit.";
+        if (!form.price) found.price = "Please enter the price.";
+        if (form.stock === "") found.stock = "Please enter the stock.";
+
+        setErrors(found);
+        if (Object.keys(found).length > 0) {
+            requestAnimationFrame(() =>
+                document
+                    .querySelector("#product-modal-body [data-field-error]")
+                    ?.scrollIntoView({ block: "center", behavior: "smooth" })
+            );
             return;
         }
 
@@ -103,11 +112,10 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
             );
 
             if (nameExists) {
-                toast.error(
-                    form.size.trim()
-                        ? "This product with the same size already exists."
-                        : "A product with this name already exists. Add a size if it is a different variant."
-                );
+                const message = form.size.trim()
+                    ? "This product with the same size already exists."
+                    : "A product with this name already exists. Add a size if it is a different variant.";
+                setErrors(form.size.trim() ? { size: message } : { name: message });
                 return;
             }
 
@@ -122,6 +130,7 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
 
             toast.success("Product added.");
             setForm({ name: "", size: "", category: "", unit: "", price: "", stock: "" });
+            setErrors({});
             onClose();
             if (onSaved) onSaved();
         } catch (error) {
@@ -140,10 +149,10 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="product-modal-title"
-                className="relative w-full max-w-lg overflow-hidden rounded-card bg-white shadow-pop border border-surface-line"
+                className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-card bg-white shadow-pop border border-surface-line"
             >
                 {/* Header */}
-                <div className="flex items-center justify-between border-b border-surface-line px-6 py-5">
+                <div className="flex shrink-0 items-center justify-between border-b border-surface-line px-6 py-5">
                     <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-control bg-brand-50 flex items-center justify-center shrink-0">
                             <Package size={18} className="text-brand-600" />
@@ -172,7 +181,7 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                 </div>
 
                 {/* Form */}
-                <div className="px-6 py-6 space-y-4">
+                <div id="product-modal-body" className="space-y-4 overflow-y-auto px-6 py-6">
                     <div className="grid grid-cols-3 gap-4">
                         <div className="col-span-2">
                             <label className={labelCls}>
@@ -181,9 +190,10 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                             <input
                                 type="text"
                                 placeholder="e.g. Milo"
-                                className={inputClass}
+                                className={`${inputClass} ${errors.name ? fieldErrorCls : ""}`}
                                 value={form.name}
                                 onChange={(e) => {
+                                    clearError("name");
                                     const name = e.target.value;
                                     const match = existingProducts.find(
                                         (p) =>
@@ -199,6 +209,7 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                                     }));
                                 }}
                             />
+                            <FieldError message={errors.name} />
                             {sameNameProduct && (
                                 <p className="mt-1 text-xs text-amber-700">
                                     {sameNameProduct.name} already exists in{" "}
@@ -210,19 +221,24 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                         <div>
                             <label className={labelCls}>Size</label>
                             <ComboField
-                                className={inputClass}
+                                className={`${inputClass} ${errors.size ? fieldErrorCls : ""}`}
                                 value={form.size}
-                                onChange={(size) =>
-                                    setForm((f) => ({ ...f, size }))
-                                }
+                                onChange={(size) => {
+                                    clearError("size");
+                                    setForm((f) => ({ ...f, size }));
+                                }}
                                 options={sizeOptions}
                                 placeholder="e.g. 24g"
                                 format="none"
                                 maxLength={20}
                             />
-                            <p className="mt-1 text-[11px] text-slate-500">
-                                {SIZE_HINT}
-                            </p>
+                            {errors.size ? (
+                                <FieldError message={errors.size} />
+                            ) : (
+                                <p className="mt-1 text-[11px] text-slate-500">
+                                    {SIZE_HINT}
+                                </p>
+                            )}
                         </div>
                     </div>
 
@@ -232,15 +248,17 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                                 Category <span className="text-red-500">*</span>
                             </label>
                             <ComboField
-                                className={inputClass}
+                                className={`${inputClass} ${errors.category ? fieldErrorCls : ""}`}
                                 value={form.category}
-                                onChange={(category) =>
-                                    setForm((f) => ({ ...f, category }))
-                                }
+                                onChange={(category) => {
+                                    clearError("category");
+                                    setForm((f) => ({ ...f, category }));
+                                }}
                                 options={categoryOptions}
                                 placeholder="Select or type a category"
                                 format="title"
                             />
+                            <FieldError message={errors.category} />
                         </div>
 
                         <div>
@@ -248,15 +266,17 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                                 Unit <span className="text-red-500">*</span>
                             </label>
                             <ComboField
-                                className={inputClass}
+                                className={`${inputClass} ${errors.unit ? fieldErrorCls : ""}`}
                                 value={form.unit}
-                                onChange={(unit) =>
-                                    setForm((f) => ({ ...f, unit }))
-                                }
+                                onChange={(unit) => {
+                                    clearError("unit");
+                                    setForm((f) => ({ ...f, unit }));
+                                }}
                                 options={unitOptions}
                                 placeholder="Select or type a unit"
                                 format="lower"
                             />
+                            <FieldError message={errors.unit} />
                         </div>
                     </div>
 
@@ -274,16 +294,18 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                                     min="0"
                                     step="0.01"
                                     placeholder="0.00"
-                                    className={`${inputClass} pl-8 tabular-nums`}
+                                    className={`${inputClass} pl-8 tabular-nums ${errors.price ? fieldErrorCls : ""}`}
                                     value={form.price}
-                                    onChange={(e) =>
+                                    onChange={(e) => {
+                                        clearError("price");
                                         setForm({
                                             ...form,
                                             price: e.target.value,
-                                        })
-                                    }
+                                        });
+                                    }}
                                 />
                             </div>
+                            <FieldError message={errors.price} />
                         </div>
 
                         <div>
@@ -294,18 +316,20 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                                 type="number"
                                 min="0"
                                 placeholder="0"
-                                className={`${inputClass} tabular-nums`}
+                                className={`${inputClass} tabular-nums ${errors.stock ? fieldErrorCls : ""}`}
                                 value={form.stock}
-                                onChange={(e) =>
-                                    setForm({ ...form, stock: e.target.value })
-                                }
+                                onChange={(e) => {
+                                    clearError("stock");
+                                    setForm({ ...form, stock: e.target.value });
+                                }}
                             />
+                            <FieldError message={errors.stock} />
                         </div>
                     </div>
                 </div>
 
                 {/* Footer */}
-                <div className="flex justify-end gap-3 px-6 py-5 border-t border-surface-line bg-surface-muted/50">
+                <div className="flex shrink-0 justify-end gap-3 px-6 py-5 border-t border-surface-line bg-surface-muted/50">
                     <button
                         onClick={onClose}
                         className="px-5 py-2.5 rounded-control border border-surface-line bg-white text-slate-700 hover:bg-surface-muted font-medium text-sm transition-colors"

@@ -8,6 +8,7 @@ import {
     normalizeIdNumber,
     validateIdNumber,
 } from "../utils/idFormats";
+import FieldError, { fieldErrorCls } from "./FieldError";
 
 const ALLOWED_TYPES = ["image/jpeg", "image/png"];
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
@@ -32,6 +33,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
     const [uploading, setUploading] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState({});
     const [idNumberTouched, setIdNumberTouched] = useState(false);
 
     // The staff member must tick this before saving a new or changed ID
@@ -51,9 +53,13 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
         !!form.idNumber.trim() && idNumberTouched && !!idNumberError;
     const idNumberLooksOk =
         !!form.idNumber.trim() && !!form.idType && !idNumberError;
+    // one message for the ID number: the one from Save, or the live format check
+    const idNumberMsg =
+        fieldErrors.idNumber || (showIdNumberError ? idNumberError : "");
 
     const handleChange = (e) => {
         setError("");
+        setFieldErrors((prev) => ({ ...prev, [e.target.name]: "" }));
         setForm((prev) => ({
             ...prev,
             [e.target.name]: e.target.value,
@@ -71,17 +77,18 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
         if (!file) return;
 
         if (!ALLOWED_TYPES.includes(file.type)) {
-            setError("Only JPG, JPEG, or PNG images are allowed.");
+            setFieldErrors((p) => ({ ...p, idImage: "Only JPG, JPEG, or PNG images are allowed." }));
             return;
         }
 
         if (file.size > MAX_FILE_SIZE) {
-            setError("Image is too large. Maximum size is 5MB.");
+            setFieldErrors((p) => ({ ...p, idImage: "Image is too large. Maximum size is 5MB." }));
             return;
         }
 
         try {
             setError("");
+            setFieldErrors((p) => ({ ...p, idImage: "" }));
             setUploading(true);
 
             const formData = new FormData();
@@ -96,7 +103,10 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
             }));
             setIdVerified(false);
         } catch (err) {
-            setError(getApiErrorMessage(err, "Image upload failed. Please try again."));
+            setFieldErrors((p) => ({
+                ...p,
+                idImage: getApiErrorMessage(err, "Image upload failed. Please try again."),
+            }));
         } finally {
             setUploading(false);
         }
@@ -112,23 +122,38 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
         if (saving) return;
         setError("");
 
-        if (!form.fullName.trim()) return setError("Please enter the full name.");
-        if (form.contactNumber.length !== 11)
-            return setError("Contact number must be 11 digits.");
-        if (!form.address.trim()) return setError("Please enter the address.");
-        if (!form.idType) return setError("Please select an ID type.");
-        if (!form.idNumber.trim()) return setError("Please enter the ID number.");
-        if (idNumberError) {
+        // Check every field at once, so each empty one shows its own message
+        const errors = {};
+        if (!form.fullName.trim()) errors.fullName = "Please enter the full name.";
+        if (!form.contactNumber)
+            errors.contactNumber = "Please enter the contact number.";
+        else if (form.contactNumber.length !== 11)
+            errors.contactNumber = "Contact number must be 11 digits.";
+        if (!form.address.trim()) errors.address = "Please enter the address.";
+        if (!form.idType) errors.idType = "Please select an ID type.";
+        if (!form.idNumber.trim()) errors.idNumber = "Please enter the ID number.";
+        else if (idNumberError) {
+            errors.idNumber = idNumberError;
             setIdNumberTouched(true);
-            return setError(idNumberError);
         }
         if (uploading)
-            return setError("Please wait for the image upload to finish.");
-        if (!form.idImage) return setError("Please upload a valid ID image.");
+            errors.idImage = "Please wait for the image upload to finish.";
+        else if (!form.idImage)
+            errors.idImage = "Please upload a valid ID image.";
         if (idChanged && !idVerified)
-            return setError(
-                "Please tick the box to confirm you checked the ID and it matches the details."
+            errors.idVerified =
+                "Please tick the box to confirm you checked the ID and it matches the details.";
+
+        setFieldErrors(errors);
+        if (Object.keys(errors).length > 0) {
+            // bring the first error into view if the form is scrolled
+            requestAnimationFrame(() =>
+                document
+                    .querySelector("#customer-form [data-field-error]")
+                    ?.scrollIntoView({ block: "center", behavior: "smooth" })
             );
+            return;
+        }
 
         setSaving(true);
         try {
@@ -152,10 +177,10 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="customer-modal-title"
-                className="relative w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden rounded-card bg-white shadow-pop border border-surface-line"
+                className="relative w-full max-w-3xl max-h-[calc(100vh-2rem)] flex flex-col overflow-hidden rounded-card bg-white shadow-pop border border-surface-line"
             >
                 {/* Modal Header */}
-                <div className="flex items-center justify-between border-b border-surface-line px-8 py-5 shrink-0">
+                <div className="flex items-center justify-between border-b border-surface-line px-8 py-4 shrink-0">
                     <div>
                         <h2
                             id="customer-modal-title"
@@ -182,10 +207,10 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                     id="customer-form"
                     onSubmit={handleSubmit}
                     noValidate
-                    className="px-8 py-6 space-y-6 overflow-y-auto"
+                    className="px-8 py-4 space-y-4 overflow-y-auto"
                 >
                     {/* Section 1: Personal Details */}
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                         <h3 className="text-sm font-semibold text-slate-900">
                             Personal information
                         </h3>
@@ -205,8 +230,9 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     }}
                                     placeholder="e.g. Juan Dela Cruz"
                                     maxLength={100}
-                                    className={fieldCls}
+                                    className={`${fieldCls} ${fieldErrors.fullName ? fieldErrorCls : ""}`}
                                 />
+                                <FieldError message={fieldErrors.fullName} />
                             </div>
 
                             <div>
@@ -223,8 +249,9 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     }}
                                     placeholder="09XXXXXXXXX"
                                     maxLength={11}
-                                    className={`${fieldCls} tabular-nums`}
+                                    className={`${fieldCls} tabular-nums ${fieldErrors.contactNumber ? fieldErrorCls : ""}`}
                                 />
+                                <FieldError message={fieldErrors.contactNumber} />
                             </div>
                         </div>
 
@@ -239,15 +266,14 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                 onChange={handleChange}
                                 placeholder="Enter complete address"
                                 maxLength={255}
-                                className={fieldCls}
+                                className={`${fieldCls} ${fieldErrors.address ? fieldErrorCls : ""}`}
                             />
+                            <FieldError message={fieldErrors.address} />
                         </div>
                     </div>
 
-                    <hr className="border-surface-line" />
-
                     {/* Section 2: ID Information & Upload */}
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                         <h3 className="text-sm font-semibold text-slate-900">
                             Identification and verification
                         </h3>
@@ -261,7 +287,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     name="idType"
                                     value={form.idType}
                                     onChange={handleChange}
-                                    className={fieldCls}
+                                    className={`${fieldCls} ${fieldErrors.idType ? fieldErrorCls : ""}`}
                                 >
                                     <option value="">Select valid ID</option>
                                     {ID_TYPES.map((type) => (
@@ -270,6 +296,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                         </option>
                                     ))}
                                 </select>
+                                <FieldError message={fieldErrors.idType} />
                             </div>
 
                             <div>
@@ -291,18 +318,10 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     onBlur={() => setIdNumberTouched(true)}
                                     placeholder={getIdHint(form.idType)}
                                     maxLength={40}
-                                    className={`${fieldCls} ${
-                                        showIdNumberError
-                                            ? "border-red-400 focus:border-red-500 focus:ring-red-500/10"
-                                            : ""
-                                    }`}
+                                    className={`${fieldCls} ${idNumberMsg ? fieldErrorCls : ""}`}
                                 />
-                                {showIdNumberError && (
-                                    <p className="mt-1.5 text-xs text-red-600">
-                                        {idNumberError}
-                                    </p>
-                                )}
-                                {!showIdNumberError && idNumberLooksOk && (
+                                <FieldError message={idNumberMsg} />
+                                {!idNumberMsg && idNumberLooksOk && (
                                     <p className="mt-1.5 flex items-center gap-1 text-xs text-emerald-600">
                                         <CheckCircle2 size={13} /> Format looks correct.
                                     </p>
@@ -317,7 +336,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                             </label>
 
                             {!form.idImage ? (
-                                <div className="relative border-2 border-dashed border-surface-line rounded-card p-6 bg-surface-muted/50 hover:border-brand-500 hover:bg-brand-50/40 transition-colors text-center group cursor-pointer">
+                                <div className={`relative border-2 border-dashed rounded-card px-4 py-3 bg-surface-muted/50 hover:border-brand-500 hover:bg-brand-50/40 transition-colors group cursor-pointer ${fieldErrors.idImage ? "border-red-400" : "border-surface-line"}`}>
                                     <input
                                         id="upload-id"
                                         type="file"
@@ -326,8 +345,8 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                         onChange={handleFileChange}
                                         disabled={uploading}
                                     />
-                                    <div className="flex flex-col items-center justify-center pointer-events-none">
-                                        <div className="w-12 h-12 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center mb-3 group-hover:scale-110 transition-transform">
+                                    <div className="flex items-center justify-center gap-3 pointer-events-none">
+                                        <div className="w-10 h-10 shrink-0 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center group-hover:scale-110 transition-transform">
                                             {uploading ? (
                                                 <Loader2 size={22} className="animate-spin" />
                                             ) : (
@@ -335,21 +354,23 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                             )}
                                         </div>
 
-                                        <p className="font-semibold text-slate-700 text-sm">
-                                            {uploading ? "Uploading ID..." : "Click or drag file to upload"}
-                                        </p>
-                                        <p className="text-xs text-slate-500 mt-1">
-                                            JPG, JPEG, or PNG (max size 5MB)
-                                        </p>
+                                        <div className="text-left">
+                                            <p className="font-semibold text-slate-700 text-sm">
+                                                {uploading ? "Uploading ID..." : "Click or drag file to upload"}
+                                            </p>
+                                            <p className="text-xs text-slate-500 mt-0.5">
+                                                JPG, JPEG, or PNG (max size 5MB)
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                             ) : (
                                 /* Uploaded Preview Card */
-                                <div className="relative border border-surface-line rounded-card p-4 bg-surface-muted/50 flex items-center gap-4">
+                                <div className="relative border border-surface-line rounded-card p-3 bg-surface-muted/50 flex items-center gap-4">
                                     <img
                                         src={form.idImage}
                                         alt="Customer ID"
-                                        className="w-20 h-20 object-cover rounded-control border border-surface-line shadow-card shrink-0"
+                                        className="w-16 h-16 object-cover rounded-control border border-surface-line shadow-card shrink-0"
                                     />
                                     <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-1.5 text-emerald-600 font-semibold text-sm">
@@ -384,15 +405,18 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     </div>
                                 </div>
                             )}
+                            <FieldError message={fieldErrors.idImage} />
                         </div>
 
                         {/* Staff confirmation: the person at the counter is responsible for this check */}
                         {idChanged ? (
                             <label
-                                className={`flex items-start gap-3 rounded-card border p-4 cursor-pointer transition-colors ${
+                                className={`flex items-start gap-3 rounded-card border p-3 cursor-pointer transition-colors ${
                                     idVerified
                                         ? "border-emerald-300 bg-emerald-50/60"
-                                        : "border-surface-line bg-surface-muted/50 hover:border-brand-500"
+                                        : fieldErrors.idVerified
+                                          ? "border-red-400 bg-red-50/40"
+                                          : "border-surface-line bg-surface-muted/50 hover:border-brand-500"
                                 }`}
                             >
                                 <input
@@ -400,6 +424,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                     checked={idVerified}
                                     onChange={(e) => {
                                         setError("");
+                                        setFieldErrors((p) => ({ ...p, idVerified: "" }));
                                         setIdVerified(e.target.checked);
                                     }}
                                     className="mt-0.5 h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-600"
@@ -409,10 +434,18 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                                         I checked the ID
                                     </span>
                                     <span className="mt-0.5 block text-xs leading-4 text-slate-500">
-                                        The ID is valid and the photo matches the name and
-                                        ID number I typed. My name and the time are saved
-                                        as the one who checked it.
+                                        The ID is valid and matches the details above. My
+                                        name and the time are saved as the one who checked it.
                                     </span>
+                                    {fieldErrors.idVerified && (
+                                        <span
+                                            role="alert"
+                                            data-field-error
+                                            className="mt-1.5 block text-xs text-red-600"
+                                        >
+                                            {fieldErrors.idVerified}
+                                        </span>
+                                    )}
                                 </span>
                             </label>
                         ) : (
@@ -445,7 +478,7 @@ function CustomerModal({ isOpen, onClose, onSave, customer }) {
                 )}
 
                 {/* Action Buttons */}
-                <div className="flex items-center justify-end gap-3 px-8 py-5 border-t border-surface-line bg-surface-muted/50 shrink-0">
+                <div className="flex items-center justify-end gap-3 px-8 py-4 border-t border-surface-line bg-surface-muted/50 shrink-0">
                     <button
                         type="button"
                         onClick={onClose}
