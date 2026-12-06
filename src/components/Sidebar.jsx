@@ -7,6 +7,7 @@ import {
     Wallet,
     FileText,
     Package,
+    Tags,
     ShoppingCart,
     LogOut,
     Store,
@@ -51,6 +52,9 @@ function Sidebar({ isOpen, onClose }) {
             items: [
                 { to: "/customers", label: "Customers", icon: Users },
                 { to: "/products", label: "Products", icon: Package },
+                ...(role === "Admin"
+                    ? [{ to: "/categories", label: "Categories", icon: Tags }]
+                    : []),
             ],
         },
         {
