@@ -5,6 +5,7 @@ import { Toaster, toast } from "react-hot-toast";
 import api from "../api/api";
 import PasswordFields from "../components/PasswordFields";
 import { isPasswordStrong, getApiErrorMessage } from "../utils/passwordRules";
+import { homePath } from "../utils/homePath";
 
 // Shown right after a Staff logs in with a temporary password.
 // They cannot use the system until they choose their own password.
@@ -59,7 +60,7 @@ function ChangePassword() {
             localStorage.removeItem("mustChangePassword");
 
             toast.success("Password changed. Welcome!");
-            navigate("/dashboard");
+            navigate(homePath());
         } catch (error) {
             toast.error(getApiErrorMessage(error, "Unable to change the password."));
         } finally {

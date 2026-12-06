@@ -13,13 +13,14 @@ import Sales from "../pages/Sales";
 import Users from "../pages/Users";
 
 import MainLayout from "../layouts/MainLayout";
+import { homePath } from "../utils/homePath";
 
-// Admin-only route guard
+// Admin-only route guard. Staff are sent to their own home page (Debts).
 function AdminRoute({ children }) {
     const role = localStorage.getItem("role");
 
     if (role !== "Admin") {
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to={homePath()} replace />;
     }
 
     return children;
@@ -52,14 +53,29 @@ function AppRoutes() {
                     </RequirePasswordChange>
                 }
             >
-                <Route path="/dashboard" element={<Dashboard />} />
+                {/* Admin only - Dashboard and Reports are hidden from Staff */}
+                <Route
+                    path="/dashboard"
+                    element={
+                        <AdminRoute>
+                            <Dashboard />
+                        </AdminRoute>
+                    }
+                />
                 <Route path="/customers" element={<Customers />} />
                 <Route path="/products" element={<Products />} />
                 <Route path="/debts" element={<Debts />} />
-                <Route path="/reports" element={<Reports />} />
+                <Route
+                    path="/reports"
+                    element={
+                        <AdminRoute>
+                            <Reports />
+                        </AdminRoute>
+                    }
+                />
                 <Route path="/sales" element={<Sales />} />
 
-                {/* Admin only - Staff cannot access even by typing URL */}
+                {/* Admin only - Staff cannot open these even by typing the URL */}
                 <Route
                     path="/users"
                     element={
