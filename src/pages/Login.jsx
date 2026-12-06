@@ -95,10 +95,10 @@ function Login() {
                         </div>
                         <div>
                             <p className="font-bold tracking-tight text-slate-900 leading-none">
-                                Cleofer Store
+                                TindaTrack
                             </p>
                             <p className="text-xs text-slate-500 mt-1">
-                                TindaTrack · Sales &amp; Inventory
+                                Sales &amp; Inventory for your store
                             </p>
                         </div>
                     </div>
@@ -223,7 +223,7 @@ function Login() {
                     </div>
 
                     <p className="relative text-xs text-slate-400">
-                        © 2026 Cleofer Store. All rights reserved.
+                        © 2026 TindaTrack. All rights reserved.
                     </p>
                 </div>
 
@@ -248,7 +248,7 @@ function Login() {
                                 <Store size={20} className="text-white" />
                             </div>
                             <span className="text-2xl font-bold text-white tracking-tight">
-                                Cleofer Store
+                                TindaTrack
                             </span>
                         </div>
                         <p className="text-white/70 text-sm mt-3 max-w-sm">
