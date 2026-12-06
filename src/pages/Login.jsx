@@ -15,6 +15,7 @@ import { useNavigate } from "react-router-dom";
 import api from "../api/api";
 import { Toaster, toast } from "react-hot-toast";
 import storePhoto from "../assets/store-photo.jpg";
+import { homePath } from "../utils/homePath";
 
 const HIGHLIGHTS = [
     { icon: Wallet, label: "Track utang" },
@@ -52,7 +53,7 @@ function Login() {
 
             localStorage.removeItem("mustChangePassword");
             toast.success("Login successful!");
-            navigate("/dashboard");
+            navigate(homePath());
         } catch (error) {
             if (error.response) {
                 toast.error(error.response?.data || "Invalid username or password.");

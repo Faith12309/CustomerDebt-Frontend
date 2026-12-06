@@ -35,12 +35,17 @@ function Sidebar({ isOpen, onClose }) {
         }`;
 
     const NAV_SECTIONS = [
-        {
-            label: "Overview",
-            items: [
-                { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-            ],
-        },
+        // Dashboard and Reports are for the Admin (store owner) only
+        ...(role === "Admin"
+            ? [
+                {
+                    label: "Overview",
+                    items: [
+                        { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+                    ],
+                },
+            ]
+            : []),
         {
             label: "Records",
             items: [
@@ -55,12 +60,16 @@ function Sidebar({ isOpen, onClose }) {
                 { to: "/sales", label: "Sales", icon: ShoppingCart },
             ],
         },
-        {
-            label: "Insights",
-            items: [
-                { to: "/reports", label: "Reports", icon: FileText },
-            ],
-        },
+        ...(role === "Admin"
+            ? [
+                {
+                    label: "Insights",
+                    items: [
+                        { to: "/reports", label: "Reports", icon: FileText },
+                    ],
+                },
+            ]
+            : []),
         ...(role === "Admin"
             ? [
                 {
