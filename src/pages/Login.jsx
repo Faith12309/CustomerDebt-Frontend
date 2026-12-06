@@ -43,6 +43,7 @@ function Login() {
             localStorage.setItem("token", response.data.token);
             localStorage.setItem("role", response.data.role);
             localStorage.setItem("username", response.data.username);
+            localStorage.setItem("storeName", response.data.storeName || "");
 
             // A Staff with a temporary password must choose a new one first
             if (response.data.mustChangePassword) {

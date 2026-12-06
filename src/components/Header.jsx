@@ -17,6 +17,7 @@ import { sortAlerts } from "../utils/sortAlerts";
 function Header({ onMenuClick }) {
     const username = localStorage.getItem("username");
     const role = localStorage.getItem("role");
+    const isSuperadmin = role === "Superadmin";
     const navigate = useNavigate();
 
     const [showNotifications, setShowNotifications] = useState(false);
@@ -74,6 +75,7 @@ function Header({ onMenuClick }) {
     }, []);
 
     const loadAlerts = async () => {
+        if (isSuperadmin) return;
         setLoading(true);
         try {
             const response = await api.get("/Dashboard/due-alerts");
@@ -194,7 +196,8 @@ const handleSearchChange = (value) => {
             </div>
 
             <div className="flex items-center gap-3 md:gap-4 shrink-0">
-                {/* Search */}
+                {/* Search - store pages only */}
+                {!isSuperadmin && (
                 <div className="relative hidden md:block" ref={searchRef}>
                     <Search
                         size={16}
@@ -312,7 +315,10 @@ const handleSearchChange = (value) => {
                     )}
                 </div>
 
-                {/* Notifications */}
+                )}
+
+                {/* Notifications - store pages only */}
+                {!isSuperadmin && (
                 <div className="relative" ref={dropdownRef}>
                     <button
                         onClick={handleBellClick}
@@ -454,8 +460,11 @@ const handleSearchChange = (value) => {
                         </div>
                     )}
                 </div>
+                )}
 
-                <div className="w-px h-8 bg-surface-line hidden sm:block" />
+                {!isSuperadmin && (
+                    <div className="w-px h-8 bg-surface-line hidden sm:block" />
+                )}
 
                 {/* User */}
                 <div className="flex items-center gap-3">
@@ -463,7 +472,9 @@ const handleSearchChange = (value) => {
                         <p className="text-sm font-semibold text-slate-900 leading-none">
                             {username}
                         </p>
-                        <p className="text-xs text-slate-500 mt-1">{role}</p>
+                        <p className="text-xs text-slate-500 mt-1">
+                            {role === "Superadmin" ? "Main Admin" : role}
+                        </p>
                     </div>
                     <div className="w-10 h-10 rounded-full bg-gradient-to-br from-brand-100 to-brand-50 text-brand-700 ring-2 ring-white shadow-[0_0_0_1px_#D3E6FF] flex items-center justify-center text-xs font-bold shrink-0">
                         {initials}

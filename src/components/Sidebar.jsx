@@ -11,6 +11,7 @@ import {
     ShoppingCart,
     LogOut,
     Store,
+    Building2,
     X
 } from "lucide-react";
 import LogoutModal from "./LogoutModal";
@@ -18,12 +19,15 @@ import LogoutModal from "./LogoutModal";
 function Sidebar({ isOpen, onClose }) {
     const navigate = useNavigate();
     const role = localStorage.getItem("role");
+    const storeName = localStorage.getItem("storeName");
+    const isSuperadmin = role === "Superadmin";
     const [showLogout, setShowLogout] = useState(false);
 
     function handleLogout() {
         localStorage.removeItem("token");
         localStorage.removeItem("username");
         localStorage.removeItem("role");
+        localStorage.removeItem("storeName");
         localStorage.removeItem("mustChangePassword");
         navigate("/login");
     }
@@ -35,7 +39,15 @@ function Sidebar({ isOpen, onClose }) {
             : "text-slate-400 hover:bg-white/5 hover:text-white"
         }`;
 
-    const NAV_SECTIONS = [
+    // The Superadmin only manages stores. The store pages belong to each store.
+    const SUPERADMIN_SECTIONS = [
+        {
+            label: "Platform",
+            items: [{ to: "/stores", label: "Stores", icon: Building2 }],
+        },
+    ];
+
+    const STORE_SECTIONS = [
         // Dashboard and Reports are for the Admin (store owner) only
         ...(role === "Admin"
             ? [
@@ -87,6 +99,8 @@ function Sidebar({ isOpen, onClose }) {
             : []),
     ];
 
+    const NAV_SECTIONS = isSuperadmin ? SUPERADMIN_SECTIONS : STORE_SECTIONS;
+
     return (
         <>
             {/* Mobile overlay */}
@@ -114,10 +128,10 @@ function Sidebar({ isOpen, onClose }) {
                         </div>
                         <div className="min-w-0">
                             <h1 className="text-white font-bold text-sm leading-tight tracking-tight truncate">
-                                Cleofer Store
+                                {isSuperadmin ? "TindaTrack" : storeName || "TindaTrack"}
                             </h1>
                             <p className="text-slate-500 text-xs mt-0.5">
-                                TindaTrack
+                                {isSuperadmin ? "Main Admin" : "TindaTrack"}
                             </p>
                         </div>
                     </div>

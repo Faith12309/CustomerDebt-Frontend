@@ -12,6 +12,7 @@ import Products from "../pages/Products";
 import Sales from "../pages/Sales";
 import Users from "../pages/Users";
 import Categories from "../pages/Categories";
+import Stores from "../pages/Stores";
 
 import MainLayout from "../layouts/MainLayout";
 import { homePath } from "../utils/homePath";
@@ -22,6 +23,24 @@ function AdminRoute({ children }) {
 
     if (role !== "Admin") {
         return <Navigate to={homePath()} replace />;
+    }
+
+    return children;
+}
+
+// Superadmin only. Everyone else goes to their own home page.
+function SuperadminRoute({ children }) {
+    if (localStorage.getItem("role") !== "Superadmin") {
+        return <Navigate to={homePath()} replace />;
+    }
+
+    return children;
+}
+
+// Store pages (products, debts...). The Superadmin has no store, so it goes to Stores.
+function StoreRoute({ children }) {
+    if (localStorage.getItem("role") === "Superadmin") {
+        return <Navigate to="/stores" replace />;
     }
 
     return children;
@@ -63,9 +82,9 @@ function AppRoutes() {
                         </AdminRoute>
                     }
                 />
-                <Route path="/customers" element={<Customers />} />
-                <Route path="/products" element={<Products />} />
-                <Route path="/debts" element={<Debts />} />
+                <Route path="/customers" element={<StoreRoute><Customers /></StoreRoute>} />
+                <Route path="/products" element={<StoreRoute><Products /></StoreRoute>} />
+                <Route path="/debts" element={<StoreRoute><Debts /></StoreRoute>} />
                 <Route
                     path="/reports"
                     element={
@@ -74,7 +93,17 @@ function AppRoutes() {
                         </AdminRoute>
                     }
                 />
-                <Route path="/sales" element={<Sales />} />
+                <Route path="/sales" element={<StoreRoute><Sales /></StoreRoute>} />
+
+                {/* Superadmin only */}
+                <Route
+                    path="/stores"
+                    element={
+                        <SuperadminRoute>
+                            <Stores />
+                        </SuperadminRoute>
+                    }
+                />
 
                 {/* Admin only - Staff cannot open these even by typing the URL */}
                 <Route

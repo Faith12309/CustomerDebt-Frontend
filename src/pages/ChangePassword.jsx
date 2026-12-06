@@ -24,6 +24,7 @@ function ChangePassword() {
         localStorage.removeItem("token");
         localStorage.removeItem("username");
         localStorage.removeItem("role");
+        localStorage.removeItem("storeName");
         localStorage.removeItem("mustChangePassword");
         navigate("/login");
     };
@@ -57,6 +58,7 @@ function ChangePassword() {
             localStorage.setItem("token", res.data.token);
             localStorage.setItem("role", res.data.role);
             localStorage.setItem("username", res.data.username);
+            localStorage.setItem("storeName", res.data.storeName || "");
             localStorage.removeItem("mustChangePassword");
 
             toast.success("Password changed. Welcome!");
