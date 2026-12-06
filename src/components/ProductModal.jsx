@@ -1,16 +1,14 @@
 import { useState, useEffect } from "react";
 import { X, Package } from "lucide-react";
+import { Link } from "react-router-dom";
 import { createProduct, getProducts } from "../services/productService";
+import { getCategories } from "../services/categoryService";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../utils/apiError";
 import ComboField from "./ComboField";
 import FieldError, { fieldErrorCls } from "./FieldError";
 import { validateSize, productKey, SIZE_HINT } from "../utils/productSize";
-import {
-    DEFAULT_CATEGORIES,
-    DEFAULT_UNITS,
-    buildOptions,
-} from "../utils/productOptions";
+import { DEFAULT_UNITS, buildOptions } from "../utils/productOptions";
 
 const ProductModal = ({ isOpen, onClose, onSaved }) => {
     const [form, setForm] = useState({
@@ -26,9 +24,12 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
     const [errors, setErrors] = useState({});
     const clearError = (name) => setErrors((e) => ({ ...e, [name]: "" }));
 
-    // Categories and units come from the products already saved,
-    // so any new one the user adds shows up here next time.
+    // Units come from the products already saved.
     const [existingProducts, setExistingProducts] = useState([]);
+
+    // Categories are the ones the Admin saved in the Categories page
+    const [categories, setCategories] = useState([]);
+    const isAdmin = localStorage.getItem("role") === "Admin";
 
     useEffect(() => {
         if (!isOpen) return;
@@ -36,14 +37,13 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
         getProducts()
             .then(setExistingProducts)
             .catch((error) => console.error(error));
+
+        getCategories()
+            .then(setCategories)
+            .catch((error) => console.error(error));
     }, [isOpen]);
 
-    const categoryOptions = buildOptions(
-        existingProducts,
-        "category",
-        DEFAULT_CATEGORIES,
-        "Others"
-    );
+    const categoryOptions = categories.map((c) => c.name);
     const unitOptions = buildOptions(existingProducts, "unit", DEFAULT_UNITS);
     // Only real sizes (number + unit) are offered in the list
     const sizeOptions = buildOptions(existingProducts, "size", []).filter(
@@ -247,17 +247,34 @@ const ProductModal = ({ isOpen, onClose, onSaved }) => {
                             <label className={labelCls}>
                                 Category <span className="text-red-500">*</span>
                             </label>
-                            <ComboField
+                            <select
                                 className={`${inputClass} ${errors.category ? fieldErrorCls : ""}`}
                                 value={form.category}
-                                onChange={(category) => {
+                                onChange={(e) => {
                                     clearError("category");
-                                    setForm((f) => ({ ...f, category }));
+                                    setForm((f) => ({ ...f, category: e.target.value }));
                                 }}
-                                options={categoryOptions}
-                                placeholder="Select or type a category"
-                                format="title"
-                            />
+                            >
+                                <option value="">Select a category</option>
+                                {categoryOptions.map((name) => (
+                                    <option key={name} value={name}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="mt-1 text-[11px] text-slate-500">
+                                {isAdmin ? (
+                                    <>
+                                        Need a new one?{" "}
+                                        <Link to="/categories" className="font-semibold text-brand-600 hover:underline">
+                                            Add it in Categories
+                                        </Link>
+                                        .
+                                    </>
+                                ) : (
+                                    "Need a new category? Ask the Admin to add it."
+                                )}
+                            </p>
                             <FieldError message={errors.category} />
                         </div>
 

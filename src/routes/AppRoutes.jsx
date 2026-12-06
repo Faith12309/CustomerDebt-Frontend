@@ -11,6 +11,7 @@ import Reports from "../pages/Reports";
 import Products from "../pages/Products";
 import Sales from "../pages/Sales";
 import Users from "../pages/Users";
+import Categories from "../pages/Categories";
 
 import MainLayout from "../layouts/MainLayout";
 import { homePath } from "../utils/homePath";
@@ -76,6 +77,14 @@ function AppRoutes() {
                 <Route path="/sales" element={<Sales />} />
 
                 {/* Admin only - Staff cannot open these even by typing the URL */}
+                <Route
+                    path="/categories"
+                    element={
+                        <AdminRoute>
+                            <Categories />
+                        </AdminRoute>
+                    }
+                />
                 <Route
                     path="/users"
                     element={

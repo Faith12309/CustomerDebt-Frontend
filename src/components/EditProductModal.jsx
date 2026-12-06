@@ -1,15 +1,13 @@
 import { useState, useEffect } from "react";
 import { X, Pencil } from "lucide-react";
+import { Link } from "react-router-dom";
 import { updateProduct, getProducts } from "../services/productService";
+import { getCategories } from "../services/categoryService";
 import { toast } from "react-hot-toast";
 import { getApiErrorMessage } from "../utils/apiError";
 import ComboField from "./ComboField";
 import { validateSize, productKey, SIZE_HINT } from "../utils/productSize";
-import {
-    DEFAULT_CATEGORIES,
-    DEFAULT_UNITS,
-    buildOptions,
-} from "../utils/productOptions";
+import { DEFAULT_UNITS, buildOptions } from "../utils/productOptions";
 
 const labelCls = "block text-sm font-medium text-slate-700 mb-1.5";
 const fieldCls =
@@ -36,9 +34,12 @@ const EditProductModal = ({ isOpen, onClose, product, onSaved }) => {
         }
     }, [product]);
 
-    // Categories and units come from the products already saved,
-    // so any new one the user adds shows up here next time.
+    // Units come from the products already saved.
     const [existingProducts, setExistingProducts] = useState([]);
+
+    // Categories are the ones the Admin saved in the Categories page
+    const [categories, setCategories] = useState([]);
+    const isAdmin = localStorage.getItem("role") === "Admin";
 
     useEffect(() => {
         if (!isOpen) return;
@@ -46,14 +47,13 @@ const EditProductModal = ({ isOpen, onClose, product, onSaved }) => {
         getProducts()
             .then(setExistingProducts)
             .catch((error) => console.error(error));
+
+        getCategories()
+            .then(setCategories)
+            .catch((error) => console.error(error));
     }, [isOpen]);
 
-    const categoryOptions = buildOptions(
-        existingProducts,
-        "category",
-        DEFAULT_CATEGORIES,
-        "Others"
-    );
+    const categoryOptions = categories.map((c) => c.name);
     const unitOptions = buildOptions(existingProducts, "unit", DEFAULT_UNITS);
     // Only real sizes (number + unit) are offered in the list
     const sizeOptions = buildOptions(existingProducts, "size", []).filter(
@@ -214,16 +214,33 @@ const EditProductModal = ({ isOpen, onClose, product, onSaved }) => {
                             <label className={labelCls}>
                                 Category <span className="text-red-500">*</span>
                             </label>
-                            <ComboField
+                            <select
                                 className={fieldCls}
                                 value={form.category}
-                                onChange={(category) =>
-                                    setForm((f) => ({ ...f, category }))
+                                onChange={(e) =>
+                                    setForm((f) => ({ ...f, category: e.target.value }))
                                 }
-                                options={categoryOptions}
-                                placeholder="Select or type a category"
-                                format="title"
-                            />
+                            >
+                                <option value="">Select a category</option>
+                                {categoryOptions.map((name) => (
+                                    <option key={name} value={name}>
+                                        {name}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="mt-1 text-[11px] text-slate-500">
+                                {isAdmin ? (
+                                    <>
+                                        Need a new one?{" "}
+                                        <Link to="/categories" className="font-semibold text-brand-600 hover:underline">
+                                            Add it in Categories
+                                        </Link>
+                                        .
+                                    </>
+                                ) : (
+                                    "Need a new category? Ask the Admin to add it."
+                                )}
+                            </p>
                         </div>
 
                         <div>
