@@ -107,7 +107,10 @@ a.bg-brand-600:active {
 }
 
 .page-enter {
-    animation: page-enter 0.28s ease-out both;
+    /* "backwards" (not "both"): after the fade ends no transform is left on the
+       page. A leftover transform would trap position:fixed dialogs inside the
+       page area, so they would open cut off and the overlay would not cover the screen. */
+    animation: page-enter 0.28s ease-out backwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
