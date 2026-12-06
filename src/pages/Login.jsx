@@ -97,7 +97,7 @@ function Login() {
                                 Cleofer Store
                             </p>
                             <p className="text-xs text-slate-500 mt-1">
-                                Debt management system
+                                TindaTrack · Sales &amp; Inventory
                             </p>
                         </div>
                     </div>
