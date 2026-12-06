@@ -47,21 +47,22 @@ function Sidebar({ isOpen, onClose }) {
                 },
             ]
             : []),
+        // Inventory comes first. Customers and Debts are one separate section.
         {
-            label: "Records",
+            label: "Inventory",
             items: [
-                { to: "/customers", label: "Customers", icon: Users },
                 { to: "/products", label: "Products", icon: Package },
                 ...(role === "Admin"
                     ? [{ to: "/categories", label: "Categories", icon: Tags }]
                     : []),
+                { to: "/sales", label: "Sales", icon: ShoppingCart },
             ],
         },
         {
-            label: "Transactions",
+            label: "Customer credit",
             items: [
+                { to: "/customers", label: "Customers", icon: Users },
                 { to: "/debts", label: "Debts", icon: Wallet },
-                { to: "/sales", label: "Sales", icon: ShoppingCart },
             ],
         },
         ...(role === "Admin"
@@ -116,7 +117,7 @@ function Sidebar({ isOpen, onClose }) {
                                 Cleofer Store
                             </h1>
                             <p className="text-slate-500 text-xs mt-0.5">
-                                Debt management
+                                TindaTrack
                             </p>
                         </div>
                     </div>
