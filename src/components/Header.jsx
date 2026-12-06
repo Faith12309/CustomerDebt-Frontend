@@ -185,7 +185,7 @@ const handleSearchChange = (value) => {
 
                 <div className="min-w-0">
                     <h1 className="text-base md:text-lg font-bold tracking-tight text-slate-900 truncate">
-                        Customer Debt Management System
+                        TindaTrack
                     </h1>
                     <p className="text-slate-500 text-xs mt-0.5 hidden sm:block">
                         {today}
